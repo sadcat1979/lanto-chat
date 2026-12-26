@@ -476,4 +476,19 @@
   <data name="profile.active_sessions" xml:space="preserve">
     <value>Active sessions: {0}</value>
   </data>
+  <data name="profile.title.other" xml:space="preserve">
+    <value>Profile: {0}</value>
+  </data>
+  <data name="profile.view_user" xml:space="preserve">
+    <value>View profile</value>
+  </data>
+  <data name="profile.session.terminate" xml:space="preserve">
+    <value>Terminate</value>
+  </data>
+  <data name="profile.session.terminated" xml:space="preserve">
+    <value>Session terminated: {0}</value>
+  </data>
+  <data name="profile.terminate.error" xml:space="preserve">
+    <value>Failed to terminate session</value>
+  </data>
 </root>

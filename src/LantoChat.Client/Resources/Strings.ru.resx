@@ -476,4 +476,19 @@
   <data name="profile.active_sessions" xml:space="preserve">
     <value>Активных сессий: {0}</value>
   </data>
+  <data name="profile.title.other" xml:space="preserve">
+    <value>Профиль: {0}</value>
+  </data>
+  <data name="profile.view_user" xml:space="preserve">
+    <value>Открыть профиль</value>
+  </data>
+  <data name="profile.session.terminate" xml:space="preserve">
+    <value>Завершить</value>
+  </data>
+  <data name="profile.session.terminated" xml:space="preserve">
+    <value>Сессия завершена: {0}</value>
+  </data>
+  <data name="profile.terminate.error" xml:space="preserve">
+    <value>Не удалось завершить сессию</value>
+  </data>
 </root>

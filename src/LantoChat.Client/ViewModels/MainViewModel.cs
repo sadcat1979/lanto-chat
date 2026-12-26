@@ -119,8 +119,14 @@ public sealed partial class MainViewModel : ObservableObject
     /// <summary>Запрос открыть окно собственного профиля (обрабатывается в App.xaml.cs).</summary>
     public event Action? ProfileRequested;
 
+    /// <summary>Запрос открыть профиль другого пользователя по его идентификатору.</summary>
+    public event Action<long>? UserProfileRequested;
+
     /// <summary>Запросить открытие окна профиля (кнопка «Профиль» в левой панели).</summary>
     public void RequestProfile() => ProfileRequested?.Invoke();
+
+    /// <summary>Запросить открытие профиля другого пользователя (правый клик по участнику в шапке).</summary>
+    public void RequestUserProfile(long userId) => UserProfileRequested?.Invoke(userId);
 
     /// <summary>Сессия завершена администратором.</summary>
     public event Action? TerminatedByAdmin;

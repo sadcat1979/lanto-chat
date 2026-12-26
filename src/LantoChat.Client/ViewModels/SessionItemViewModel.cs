@@ -13,7 +13,7 @@ public sealed partial class SessionItemViewModel : ObservableObject
 {
     private static LocalizationService Loc => LocalizationService.Instance;
 
-    public SessionItemViewModel(SessionDto dto, string? currentSessionId)
+    public SessionItemViewModel(SessionDto dto, string? currentSessionId, bool canTerminate = false)
     {
         Id = dto.Id;
         IsCurrent = !string.IsNullOrEmpty(currentSessionId) && dto.Id == currentSessionId;
@@ -26,6 +26,7 @@ public sealed partial class SessionItemViewModel : ObservableObject
         LastActivityAt = FormatDateTime(dto.LastActivityAt);
         LastCleanupAt = FormatDateTime(dto.LastCleanupAt);
         IsActive = dto.IsActive;
+        CanTerminate = canTerminate && dto.IsActive;
     }
 
     public string Id { get; }
@@ -34,6 +35,9 @@ public sealed partial class SessionItemViewModel : ObservableObject
     public bool IsCurrent { get; }
 
     public bool IsActive { get; }
+
+    /// <summary>Администратор может завершить эту активную сессию.</summary>
+    public bool CanTerminate { get; }
 
     public string ComputerName { get; }
     public string IpAddress { get; }

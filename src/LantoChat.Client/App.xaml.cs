@@ -123,6 +123,13 @@ public partial class App : Application
             var profile = new ProfileWindow(_api, _ws.SessionId) { Owner = window };
             profile.Show();
         };
+
+        // Профиль другого пользователя: администратор видит и может завершить его сессии.
+        vm.UserProfileRequested += userId =>
+        {
+            var profile = new ProfileWindow(_api, _ws.SessionId, userId, auth.Role == "admin") { Owner = window };
+            profile.Show();
+        };
         toast.Clicked += groupId =>
         {
             RestoreWindow(window);

@@ -88,6 +88,19 @@ public sealed class ApiClient : IDisposable
     public Task<UserProfileDto> GetUserProfileAsync(long userId, CancellationToken ct = default) =>
         SendAsync<UserProfileDto>(HttpMethod.Get, $"/api/users/{userId}/profile", null, ct);
 
+    // ---------- Сессии (администратор) ----------
+
+    /// <summary>Список сессий (GET /api/admin/sessions). includeInactive — включая завершённые.</summary>
+    public Task<List<SessionDto>> GetAdminSessionsAsync(bool includeInactive = false, long? userId = null, CancellationToken ct = default)
+    {
+        var query = $"?includeInactive={(includeInactive ? "true" : "false")}" + (userId is long id ? $"&userId={id}" : "");
+        return SendAsync<List<SessionDto>>(HttpMethod.Get, "/api/admin/sessions" + query, null, ct);
+    }
+
+    /// <summary>Завершить сессию администратором (POST /api/admin/sessions/{id}/terminate).</summary>
+    public Task TerminateSessionAsync(string sessionId, CancellationToken ct = default) =>
+        SendNoContentAsync(HttpMethod.Post, $"/api/admin/sessions/{Uri.EscapeDataString(sessionId)}/terminate", null, ct);
+
     /// <summary>Проверить наличие обновления клиента: GET /api/client/check (426 — версия несовместима).</summary>
     public Task<UpdateCheckResponse> CheckClientUpdateAsync(string currentVersion, CancellationToken ct = default) =>
         SendAsync<UpdateCheckResponse>(HttpMethod.Get,

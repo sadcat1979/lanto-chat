@@ -8,8 +8,10 @@ using LantoChat.Shared;
 namespace LantoChat.Client.ViewModels;
 
 /// <summary>
-/// Модель представления окна «Профиль» (собственный профиль пользователя):
-/// данные учётной записи, список сессий (мультилогин), сведения о клиентской очистке
+/// Модель представления окна «Профиль»: собственный профиль пользователя или, при указании
+/// targetUserId, профиль другого пользователя (GET /api/users/{id}/profile).
+/// Показывает данные учётной записи, список сессий (мультилогин; администратор может
+/// завершить активную сессию) и, для собственного профиля, сведения о клиентской очистке
 /// («Последняя очистка: …», «Срок хранения: N дн.») и переключатель локального fallback-режима.
 /// </summary>
 public sealed partial class ProfileViewModel : ObservableObject
@@ -18,17 +20,29 @@ public sealed partial class ProfileViewModel : ObservableObject
 
     private readonly ApiClient _api;
     private readonly string? _currentSessionId;
+    private readonly long? _targetUserId;
+    private readonly bool _viewerIsAdmin;
 
-    public ProfileViewModel(ApiClient api, string? currentSessionId)
+    /// <param name="api">Клиент REST API.</param>
+    /// <param name="currentSessionId">Идентификатор текущей WS-сессии (для пометки «это устройство»).</param>
+    /// <param name="targetUserId">null — собственный профиль; иначе — профиль пользователя с этим id.</param>
+    /// <param name="viewerIsAdmin">Текущий пользователь — администратор (может видеть и завершать сессии).</param>
+    public ProfileViewModel(ApiClient api, string? currentSessionId, long? targetUserId = null, bool viewerIsAdmin = false)
     {
         _api = api;
         _currentSessionId = currentSessionId;
+        _targetUserId = targetUserId;
+        _viewerIsAdmin = viewerIsAdmin;
+
         // Чекбокс «Разрешить очистку при недоступности сервера» хранится в settings.json клиента.
         _allowOfflineCleanup = SettingsService.Instance.Current.ClientCleanupEnabled;
         Loc.LanguageChanged += OnLanguageChanged;
     }
 
-    /// <summary>Сессии пользователя (все, включая завершённые).</summary>
+    /// <summary>Это собственный профиль (не чужой).</summary>
+    public bool IsOwnProfile => _targetUserId is null;
+
+    /// <summary>Сессии пользователя.</summary>
     public ObservableCollection<SessionItemViewModel> Sessions { get; } = new();
 
     [ObservableProperty]
@@ -73,9 +87,26 @@ public sealed partial class ProfileViewModel : ObservableObject
     [ObservableProperty]
     private bool _isEmptySessions;
 
+    /// <summary>Показывать блок сессий (в чужом профиле — только администратору).</summary>
+    public bool ShowSessions => IsOwnProfile || _viewerIsAdmin;
+
+    /// <summary>Показывать блок клиентской очистки (только в собственном профиле).</summary>
+    public bool ShowCleanup => IsOwnProfile;
+
+    /// <summary>Сообщение о результате действия (например, «Сессия завершена»).</summary>
+    [ObservableProperty]
+    private string _statusText = "";
+
+    [ObservableProperty]
+    private bool _hasStatus;
+
+    /// <summary>Заголовок окна: «Профиль» или «Профиль: Имя».</summary>
+    [ObservableProperty]
+    private string _windowTitle = "";
+
     private UserProfileDto? _profile;
 
-    /// <summary>Загрузить профиль с сервера (GET /api/users/me/profile).</summary>
+    /// <summary>Загрузить профиль с сервера (GET /api/users/me/profile или /api/users/{id}/profile).</summary>
     [RelayCommand]
     public async Task LoadAsync()
     {
@@ -84,7 +115,9 @@ public sealed partial class ProfileViewModel : ObservableObject
         ErrorText = "";
         try
         {
-            _profile = await _api.GetMyProfileAsync();
+            _profile = _targetUserId is long userId
+                ? await _api.GetUserProfileAsync(userId)
+                : await _api.GetMyProfileAsync();
             ApplyProfile(_profile);
         }
         catch (ApiException ex)
@@ -107,6 +140,30 @@ public sealed partial class ProfileViewModel : ObservableObject
     [RelayCommand]
     private Task RefreshAsync() => LoadAsync();
 
+    /// <summary>Завершить активную сессию пользователя (только администратор).</summary>
+    [RelayCommand]
+    private async Task TerminateSessionAsync(SessionItemViewModel? session)
+    {
+        if (session is null || !session.CanTerminate || !_viewerIsAdmin) return;
+        try
+        {
+            await _api.TerminateSessionAsync(session.Id);
+            HasStatus = true;
+            StatusText = Loc.Format("profile.session.terminated", session.ComputerName);
+            await LoadAsync();
+        }
+        catch (ApiException ex)
+        {
+            HasStatus = true;
+            StatusText = ex.LocalizedMessage;
+        }
+        catch
+        {
+            HasStatus = true;
+            StatusText = Loc["profile.terminate.error"];
+        }
+    }
+
     /// <summary>Сохранить переключатель fallback-очистки в settings.json.</summary>
     partial void OnAllowOfflineCleanupChanged(bool value)
     {
@@ -128,22 +185,27 @@ public sealed partial class ProfileViewModel : ObservableObject
             "away" => Loc["presence.away"],
             _ => Loc["presence.offline"]
         };
+        WindowTitle = IsOwnProfile
+            ? Loc["profile.title"]
+            : Loc.Format("profile.title.other", DisplayName);
 
         // Активные сессии — первыми, текущая сессия — первой среди активных.
+        var canTerminate = _viewerIsAdmin;
         var ordered = profile.Sessions
             .OrderByDescending(s => s.IsActive)
             .ThenByDescending(s => s.Id == _currentSessionId)
             .ThenByDescending(s => s.ConnectedAt, StringComparer.Ordinal)
             .ToList();
         Sessions.Clear();
-        foreach (var session in ordered) Sessions.Add(new SessionItemViewModel(session, _currentSessionId));
+        foreach (var session in ordered)
+            Sessions.Add(new SessionItemViewModel(session, _currentSessionId, canTerminate));
 
         var activeCount = profile.Sessions.Count(s => s.IsActive);
         ActiveSessionsText = Loc.Format("profile.active_sessions", activeCount);
         HasSessions = Sessions.Count > 0;
         IsEmptySessions = Sessions.Count == 0;
 
-        // Сведения о клиентской очистке.
+        // Сведения о клиентской очистке (личный блок — только в своём профиле).
         var formatted = FormatDateTime(profile.LastCleanupAt);
         LastCleanupText = Loc.Format("profile.last_cleanup",
             formatted.Length > 0 ? formatted : Loc["profile.last_cleanup.never"]);
@@ -155,7 +217,6 @@ public sealed partial class ProfileViewModel : ObservableObject
 
     private void OnLanguageChanged(object? sender, EventArgs e)
     {
-        RoleText = _profile?.User.Role == "admin" ? Loc["profile.role.admin"] : Loc["profile.role.user"];
         if (_profile is not null) ApplyProfile(_profile);
     }
 

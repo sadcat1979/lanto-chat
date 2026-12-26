@@ -5,6 +5,7 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
+using CommunityToolkit.Mvvm.Input;
 using LantoChat.Client.Services;
 using LantoChat.Client.ViewModels;
 
@@ -42,6 +43,28 @@ public partial class MainWindow : Window
     private void OnProfileClick(object sender, RoutedEventArgs e)
     {
         if (DataContext is MainViewModel vm) vm.RequestProfile();
+    }
+
+    /// <summary>
+    /// Правый клик по участнику в шапке чата: контекстное меню «Открыть профиль».
+    /// </summary>
+    private void OnMemberRightClick(object sender, MouseButtonEventArgs e)
+    {
+        if (DataContext is not MainViewModel vm) return;
+        if (sender is not FrameworkElement { Tag: MemberItemViewModel member }) return;
+
+        var menu = new ContextMenu();
+        var item = new MenuItem
+        {
+            Header = LocalizationService.Instance["profile.view_user"],
+            Command = new RelayCommand(() => vm.RequestUserProfile(member.Id))
+        };
+        // AutomationId для UI-автоматизации и экранных дикторов.
+        System.Windows.Automation.AutomationProperties.SetAutomationId(item, "MemberProfileMenuItem");
+        menu.Items.Add(item);
+        menu.PlacementTarget = sender as UIElement;
+        menu.IsOpen = true;
+        e.Handled = true;
     }
 
     /// <summary>Enter — отправить сообщение (Shift+Enter — перенос строки).</summary>

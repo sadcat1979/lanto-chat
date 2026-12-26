@@ -95,7 +95,8 @@
                         <ItemsControl.ItemTemplate>
                             <DataTemplate DataType="{x:Type vm:MemberItemViewModel}">
                                 <Border Background="#F3F4F6" CornerRadius="10" Padding="7,2" Margin="0,0,5,4"
-                                        ToolTip="{Binding Tooltip}">
+                                        ToolTip="{Binding Tooltip}" Tag="{Binding}"
+                                        MouseRightButtonUp="OnMemberRightClick">
                                     <StackPanel Orientation="Horizontal">
                                         <Ellipse Width="8" Height="8" VerticalAlignment="Center">
                                             <Ellipse.Style>
