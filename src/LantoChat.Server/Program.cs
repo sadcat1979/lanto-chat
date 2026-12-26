@@ -89,6 +89,8 @@ try
     builder.Services.AddSingleton<ReactionRepository>();
     builder.Services.AddSingleton<SessionRepository>();
     builder.Services.AddSingleton<AttachmentRepository>();
+    builder.Services.AddSingleton<CleanupRepository>();
+    builder.Services.AddSingleton<ServerSettingsRepository>();
     builder.Services.AddSingleton<PasswordHasher>();
     builder.Services.AddSingleton<TokenService>();
     builder.Services.AddSingleton<AuthService>();
@@ -101,6 +103,8 @@ try
     builder.Services.AddSingleton<FileStorageService>();
     builder.Services.AddSingleton<ChatWebSocketHandler>();
     builder.Services.AddSingleton<GroupService>();
+    builder.Services.AddSingleton<ServerCleanupService>();
+    builder.Services.AddHostedService(sp => sp.GetRequiredService<ServerCleanupService>());
     builder.Services.AddHostedService<PresenceMonitorService>();
 
     // Контроллеры REST API с едиными JSON-настройками.

@@ -201,6 +201,42 @@ public sealed class SessionDto
     public string? LastCleanupAt { get; set; }
 }
 
+/// <summary>Результат запуска серверной автоочистки.</summary>
+public sealed class ServerCleanupResultDto
+{
+    public string ExecutedAt { get; set; } = "";
+    public int RetentionDays { get; set; }
+    /// <summary>Сколько сообщений помечено удалёнными.</summary>
+    public int MessagesDeleted { get; set; }
+    /// <summary>Сколько записей статусов удалено вместе с сообщениями.</summary>
+    public int ReceiptsPurged { get; set; }
+    /// <summary>Сколько реакций удалено вместе с сообщениями.</summary>
+    public int ReactionsPurged { get; set; }
+    /// <summary>Сколько вложений удалено из БД.</summary>
+    public int AttachmentsDeleted { get; set; }
+    /// <summary>Сколько файлов удалено с диска.</summary>
+    public int FilesDeleted { get; set; }
+    /// <summary>Сколько байт освобождено на диске.</summary>
+    public long BytesFreed { get; set; }
+}
+
+/// <summary>Состояние серверной автоочистки: расписание, последний запуск, что будет удалено при следующем.</summary>
+public sealed class ServerCleanupStatusDto
+{
+    public bool Enabled { get; set; }
+    public string Schedule { get; set; } = "22:00";
+    public int RetentionDays { get; set; }
+    public bool CleanupOrphanFiles { get; set; }
+    /// <summary>Время следующего запуска (локальное время сервера, ISO-8601).</summary>
+    public string? NextRunAt { get; set; }
+    /// <summary>Результат последнего запуска (может быть null, если очистка ещё не выполнялась).</summary>
+    public ServerCleanupResultDto? LastRun { get; set; }
+    /// <summary>Сколько сообщений будет удалено при следующем запуске.</summary>
+    public long PendingMessages { get; set; }
+    /// <summary>Сколько вложений будет удалено при следующем запуске.</summary>
+    public long PendingAttachments { get; set; }
+}
+
 /// <summary>Конфигурация клиентской очистки (редактируется в админ-панели).</summary>
 public sealed class ClientCleanupConfigDto
 {
