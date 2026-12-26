@@ -521,4 +521,7 @@
   <data name="updates.installing" xml:space="preserve">
     <value>Installing update {0}…</value>
   </data>
+  <data name="shell.send_to" xml:space="preserve">
+    <value>Send to LantoChat</value>
+  </data>
 </root>

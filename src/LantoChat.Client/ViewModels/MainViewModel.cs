@@ -179,11 +179,47 @@ public sealed partial class MainViewModel : ObservableObject
         {
             _ = LoadHistoryAsync(reset: true);
             _ = LoadMembersAsync(value.Id);
+            // Файлы из контекстного меню Explorer, пришедшие до выбора чата.
+            _ = FlushExternalFilesAsync();
         }
         else
         {
             Members.Clear();
             OnPropertyChanged(nameof(HasMembers));
+        }
+    }
+
+    // ---------- Файлы извне (контекстное меню Explorer, --send) ----------
+
+    /// <summary>Пути, переданные вторым экземпляром клиента, ещё не отправленные (нет выбранного чата).</summary>
+    private readonly List<string> _pendingExternalFiles = new();
+
+    /// <summary>
+    /// Принять файлы/папки от контекстного меню Explorer (второй экземпляр → pipe → здесь).
+    /// Если чат уже выбран — отправляет сразу, иначе копит до выбора чата.
+    /// </summary>
+    public void EnqueueExternalFiles(IEnumerable<string> paths)
+    {
+        foreach (var path in paths)
+        {
+            if (!string.IsNullOrWhiteSpace(path)) _pendingExternalFiles.Add(path);
+        }
+        _ = FlushExternalFilesAsync();
+    }
+
+    /// <summary>Отправить накопленные внешние файлы, как только выбран чат.</summary>
+    private async Task FlushExternalFilesAsync()
+    {
+        if (SelectedGroup is null || _pendingExternalFiles.Count == 0) return;
+        var batch = _pendingExternalFiles.ToArray();
+        _pendingExternalFiles.Clear();
+        try
+        {
+            await SendFilesAsync(batch).ConfigureAwait(false);
+        }
+        catch
+        {
+            // Ошибка отправки показывается через ErrorMessage внутри SendFilesAsync.
         }
     }
 

@@ -20,6 +20,15 @@ public partial class App : Application
     /// <summary>Идёт переход между окнами (вход → чат, чат → вход): не завершать приложение при закрытии окна.</summary>
     private bool _switchInProgress;
 
+    /// <summary>Стабильный идентификатор установки (мьютекс и pipe single-instance).</summary>
+    private string _instanceId = "";
+
+    /// <summary>Мьютекс единственного экземпляра Global\LantoChat.Client.&lt;InstallId&gt;.</summary>
+    private Mutex? _mutex;
+
+    /// <summary>Модель представления главного окна текущей сессии (для команд извне).</summary>
+    private MainViewModel? _mainVm;
+
     protected override async void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
@@ -29,6 +38,23 @@ public partial class App : Application
         var settings = SettingsService.Instance.Load();
         LocalizationService.Instance.ApplySetting(settings.Language);
         EmojiHistoryService.Instance.Load();
+
+        // Single-instance: второй экземпляр передаёт путь (--send) первому и завершается.
+        _instanceId = SingleInstance.LoadOrCreateInstallId();
+        _mutex = SingleInstance.AcquireMutex(_instanceId, out var isFirst);
+        if (!isFirst)
+        {
+            var sendPath = ParseSendArg(e.Args);
+            SingleInstance.TryNotify(_instanceId, sendPath);
+            Shutdown();
+            return;
+        }
+
+        // Основной экземпляр слушает pipe: показать окно и/или принять файл из меню Explorer.
+        SingleInstance.Listen(_instanceId, OnExternalCommand);
+
+        // Пункт контекстного меню Explorer: подпись на текущем языке, перезапись при смене языка.
+        RegisterShellMenu();
 
         _api = new ApiClient();
         _ws = new WebSocketClient();
@@ -76,12 +102,42 @@ public partial class App : Application
         }
     }
 
+    /// <summary>Разобрать аргумент запуска --send "&lt;путь&gt;" (пункт контекстного меню Explorer).</summary>
+    private static string? ParseSendArg(string[] args) =>
+        args is [var flag, var path, ..] && flag.Equals("--send", StringComparison.OrdinalIgnoreCase)
+            ? path
+            : null;
+
+    /// <summary>
+    /// Команда от второго экземпляра: показать главное окно и (если передан путь)
+    /// отправить файл/папку в текущий чат.
+    /// </summary>
+    private void OnExternalCommand(string? path)
+    {
+        Dispatcher.Invoke(() =>
+        {
+            if (MainWindow is Window window) RestoreWindow(window);
+            if (!string.IsNullOrWhiteSpace(path) && _mainVm is not null)
+                _mainVm.EnqueueExternalFiles(new[] { path });
+        });
+    }
+
+    /// <summary>Зарегистрировать пункт меню Explorer и перезаписывать его подпись при смене языка.</summary>
+    private void RegisterShellMenu()
+    {
+        var exe = Environment.ProcessPath;
+        if (string.IsNullOrEmpty(exe)) return;
+
+        void Update() => ShellContextMenu.Register(exe, LocalizationService.T("shell.send_to"));
+        Update();
+        LocalizationService.Instance.LanguageChanged += (_, _) => Update();
+    }
+
     /// <summary>Показать окно входа. prefill — данные для предзаполнения (адрес сервера и логин).</summary>
     private void ShowLogin(AuthState? prefill)
     {
         var vm = new LoginViewModel(_api, prefill);
         var window = new LoginWindow { DataContext = vm };
-
         vm.Succeeded += auth =>
         {
             _switchInProgress = true;
@@ -227,8 +283,20 @@ public partial class App : Application
         };
 
         MainWindow = window;
+        _mainVm = vm;
         window.Show();
         _ = vm.StartAsync();
+    }
+
+    /// <summary>Освободить мьютекс единственного экземпляра при завершении.</summary>
+    protected override void OnExit(ExitEventArgs e)
+    {
+        if (_mutex is not null)
+        {
+            try { _mutex.ReleaseMutex(); } catch { /* уже освобождён */ }
+            _mutex.Dispose();
+        }
+        base.OnExit(e);
     }
 
     /// <summary>Показать главное окно из трея и вывести его на передний план.</summary>
