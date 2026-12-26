@@ -96,6 +96,7 @@ try
     builder.Services.AddSingleton<MessageService>();
     builder.Services.AddSingleton<ConnectionManager>();
     builder.Services.AddSingleton<SessionService>();
+    builder.Services.AddSingleton<SessionSyncService>();
     builder.Services.AddSingleton<ChatWebSocketHandler>();
     builder.Services.AddSingleton<GroupService>();
     builder.Services.AddHostedService<PresenceMonitorService>();

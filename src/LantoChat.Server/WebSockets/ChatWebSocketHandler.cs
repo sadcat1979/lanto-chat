@@ -23,9 +23,20 @@ public sealed class ChatWebSocketHandler
     private readonly ReceiptService _receipts;
     private readonly ReactionService _reactions;
     private readonly SessionService _sessions;
+    private readonly SessionSyncService _sync;
+    private readonly GroupRepository _groupsRepo;
     private readonly ILogger<ChatWebSocketHandler> _logger;
 
-    public ChatWebSocketHandler(ConnectionManager connections, TokenService tokens, MessageService messages, ReceiptService receipts, ReactionService reactions, SessionService sessions, ILogger<ChatWebSocketHandler> logger)
+    public ChatWebSocketHandler(
+        ConnectionManager connections,
+        TokenService tokens,
+        MessageService messages,
+        ReceiptService receipts,
+        ReactionService reactions,
+        SessionService sessions,
+        SessionSyncService sync,
+        GroupRepository groupsRepo,
+        ILogger<ChatWebSocketHandler> logger)
     {
         _connections = connections;
         _tokens = tokens;
@@ -33,6 +44,8 @@ public sealed class ChatWebSocketHandler
         _receipts = receipts;
         _reactions = reactions;
         _sessions = sessions;
+        _sync = sync;
+        _groupsRepo = groupsRepo;
         _logger = logger;
     }
 
@@ -223,6 +236,11 @@ public sealed class ChatWebSocketHandler
 
         var payload = JsonDefaults.Serialize(new { type = WsMessageTypes.MessageNew, message });
         await _connections.BroadcastToGroupAsync(request.GroupId, payload, ct).ConfigureAwait(false);
+
+        // Счётчик непрочитанных изменился у всех получателей, кроме отправителя:
+        // unread_changed уходит во все сессии каждого получателя.
+        var memberIds = await _groupsRepo.GetMemberIdsAsync(request.GroupId, ct).ConfigureAwait(false);
+        await _sync.NotifyNewMessageUnreadAsync(request.GroupId, memberIds, connection.UserId, ct).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -251,6 +269,12 @@ public sealed class ChatWebSocketHandler
             status = result.Aggregate
         });
         await _connections.BroadcastToGroupAsync(result.GroupId, payload, ct).ConfigureAwait(false);
+
+        // Синхронизация прочтения между сессиями пользователя и пересчёт непрочитанных.
+        if (string.Equals(request.Status, "read", StringComparison.OrdinalIgnoreCase))
+        {
+            await _sync.NotifyMessageReadAsync(connection.UserId, result.GroupId, request.MessageId).ConfigureAwait(false);
+        }
     }
 
     /// <summary>

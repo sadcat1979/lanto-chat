@@ -11,6 +11,13 @@ public sealed class ReceiptRow
     public string UpdatedAt { get; set; } = "";
 }
 
+/// <summary>Агрегат непрочитанных по группе (для unread_changed и списка групп).</summary>
+public sealed class UnreadRow
+{
+    public long GroupId { get; set; }
+    public int Count { get; set; }
+}
+
 /// <summary>Репозиторий статусов доставки/прочтения сообщений (таблица message_receipts).</summary>
 public sealed class ReceiptRepository
 {
@@ -60,6 +67,37 @@ public sealed class ReceiptRepository
         var rows = await conn.QueryAsync<ReceiptRow>(new CommandDefinition(
             "SELECT * FROM message_receipts WHERE message_id = @MessageId ORDER BY user_id", new { MessageId = messageId }, cancellationToken: ct));
         return rows.ToList();
+    }
+
+    /// <summary>Количество непрочитанных сообщений пользователя в группе.</summary>
+    public async Task<int> CountUnreadAsync(long userId, long groupId, CancellationToken ct = default)
+    {
+        await using var conn = await _db.OpenAsync(ct);
+        return await conn.ExecuteScalarAsync<int>(new CommandDefinition(
+            @"SELECT COUNT(*)
+              FROM message_receipts r
+              JOIN messages m ON m.id = r.message_id
+              WHERE r.user_id = @UserId
+                AND r.status != 'read'
+                AND m.deleted_at IS NULL
+                AND m.group_id = @GroupId",
+            new { UserId = userId, GroupId = groupId }, cancellationToken: ct));
+    }
+
+    /// <summary>Количество непрочитанных сообщений пользователя по всем группам.</summary>
+    public async Task<Dictionary<long, int>> CountUnreadByUserAsync(long userId, CancellationToken ct = default)
+    {
+        await using var conn = await _db.OpenAsync(ct);
+        var rows = await conn.QueryAsync<UnreadRow>(new CommandDefinition(
+            @"SELECT m.group_id AS GroupId, COUNT(*) AS Count
+              FROM message_receipts r
+              JOIN messages m ON m.id = r.message_id
+              WHERE r.user_id = @UserId
+                AND r.status != 'read'
+                AND m.deleted_at IS NULL
+              GROUP BY m.group_id",
+            new { UserId = userId }, cancellationToken: ct));
+        return rows.ToDictionary(r => r.GroupId, r => r.Count);
     }
 
     /// <summary>Удалить статусы сообщения (используется при автоочистке).</summary>

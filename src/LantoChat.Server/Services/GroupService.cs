@@ -19,15 +19,27 @@ public sealed class GroupService
     private readonly MessageService _messages;
     private readonly ConnectionManager _connections;
     private readonly SessionService _sessions;
+    private readonly ReceiptRepository _receipts;
+    private readonly SessionSyncService _sync;
     private readonly ILogger<GroupService> _logger;
 
-    public GroupService(GroupRepository groups, UserRepository users, MessageService messages, ConnectionManager connections, SessionService sessions, ILogger<GroupService> logger)
+    public GroupService(
+        GroupRepository groups,
+        UserRepository users,
+        MessageService messages,
+        ConnectionManager connections,
+        SessionService sessions,
+        ReceiptRepository receipts,
+        SessionSyncService sync,
+        ILogger<GroupService> logger)
     {
         _groups = groups;
         _users = users;
         _messages = messages;
         _connections = connections;
         _sessions = sessions;
+        _receipts = receipts;
+        _sync = sync;
         _logger = logger;
     }
 
@@ -63,6 +75,7 @@ public sealed class GroupService
     {
         var rows = await _groups.ListForUserAsync(userId, ct);
         var online = await _sessions.GetOnlineUserIdsAsync(ct);
+        var unread = await _receipts.CountUnreadByUserAsync(userId, ct);
 
         var result = new List<GroupDto>(rows.Count);
         foreach (var row in rows)
@@ -70,6 +83,7 @@ public sealed class GroupService
             var dto = DtoMapper.ToDto(row);
             var memberIds = await _groups.GetMemberIdsAsync(row.Id, ct);
             dto.OnlineCount = memberIds.Count(online.Contains);
+            dto.UnreadCount = unread.GetValueOrDefault(row.Id);
             result.Add(dto);
         }
         return result;
@@ -93,7 +107,9 @@ public sealed class GroupService
         await NotifySystemEventAsync(id, creatorId, SystemEvents.GroupCreated, ct);
 
         var row = await _groups.GetByIdAsync(id, ct);
-        return (DtoMapper.ToDto(row!, memberCount: 1), null);
+        var dto = DtoMapper.ToDto(row!, memberCount: 1);
+        await _sync.NotifyMembershipChangedAsync(id, "created", new[] { creatorId }, creatorId, dto).ConfigureAwait(false);
+        return (dto, null);
     }
 
     /// <summary>Вступить в группу (повторное вступление безопасно).</summary>
@@ -101,7 +117,12 @@ public sealed class GroupService
     {
         if (await _groups.GetByIdAsync(groupId, ct) is null) return ErrorKeys.GroupNotFound;
         var added = await _groups.AddMemberAsync(groupId, userId, TimeUtil.NowIso(), ct);
-        if (added) await NotifySystemEventAsync(groupId, userId, SystemEvents.UserJoined, ct);
+        if (added)
+        {
+            await NotifySystemEventAsync(groupId, userId, SystemEvents.UserJoined, ct);
+            var memberIds = await _groups.GetMemberIdsAsync(groupId, ct);
+            await _sync.NotifyMembershipChangedAsync(groupId, "joined", memberIds, userId).ConfigureAwait(false);
+        }
         return null;
     }
 
@@ -115,6 +136,9 @@ public sealed class GroupService
 
         await _groups.RemoveMemberAsync(groupId, userId, ct);
         await NotifySystemEventAsync(groupId, userId, SystemEvents.UserLeft, ct);
+        var remaining = await _groups.GetMemberIdsAsync(groupId, ct);
+        // Событие получают оставшиеся участники и сам вышедший (убирает группу из списка).
+        await _sync.NotifyMembershipChangedAsync(groupId, "left", remaining.Append(userId), userId).ConfigureAwait(false);
         return null;
     }
 
@@ -130,6 +154,10 @@ public sealed class GroupService
         if (name.Length > 100) name = name[..100];
 
         await _groups.UpdateNameAsync(groupId, name, ct);
+
+        var updated = await _groups.GetByIdAsync(groupId, ct);
+        var memberIds = await _groups.GetMemberIdsAsync(groupId, ct);
+        await _sync.NotifyMembershipChangedAsync(groupId, "renamed", memberIds, null, DtoMapper.ToDto(updated!, memberIds.Count)).ConfigureAwait(false);
         return null;
     }
 
@@ -141,7 +169,9 @@ public sealed class GroupService
         if (group.IsSystem) return ErrorKeys.GroupCannotDeleteSystem;
         if (!isAdmin && group.CreatedBy != requesterId) return ErrorKeys.Forbidden;
 
+        var memberIds = await _groups.GetMemberIdsAsync(groupId, ct);
         await _groups.DeleteAsync(groupId, ct);
+        await _sync.NotifyMembershipChangedAsync(groupId, "deleted", memberIds).ConfigureAwait(false);
         return null;
     }
 
@@ -166,7 +196,12 @@ public sealed class GroupService
         if (await _groups.GetByIdAsync(groupId, ct) is null) return ErrorKeys.GroupNotFound;
         if (await _users.GetByIdAsync(userId, ct) is null) return ErrorKeys.UserNotFound;
         var added = await _groups.AddMemberAsync(groupId, userId, TimeUtil.NowIso(), ct);
-        if (added) await NotifySystemEventAsync(groupId, userId, SystemEvents.MemberAdded, ct);
+        if (added)
+        {
+            await NotifySystemEventAsync(groupId, userId, SystemEvents.MemberAdded, ct);
+            var memberIds = await _groups.GetMemberIdsAsync(groupId, ct);
+            await _sync.NotifyMembershipChangedAsync(groupId, "member_added", memberIds, userId).ConfigureAwait(false);
+        }
         return null;
     }
 
@@ -180,6 +215,8 @@ public sealed class GroupService
 
         await _groups.RemoveMemberAsync(groupId, userId, ct);
         await NotifySystemEventAsync(groupId, userId, SystemEvents.MemberRemoved, ct);
+        var remaining = await _groups.GetMemberIdsAsync(groupId, ct);
+        await _sync.NotifyMembershipChangedAsync(groupId, "member_removed", remaining.Append(userId), userId).ConfigureAwait(false);
         return null;
     }
 }
