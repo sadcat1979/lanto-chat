@@ -1,12 +1,22 @@
-using LantoChat.Server.Storage;
+using System.Text.Encodings.Web;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using Dapper;
+using LantoChat.Server.Api;
 using LantoChat.Server.Models;
+using LantoChat.Server.Security;
 using LantoChat.Server.Services;
+using LantoChat.Server.Storage;
 using LantoChat.Shared;
+using Microsoft.AspNetCore.Authentication;
 using Serilog;
 using Serilog.Events;
 
 // Точка входа сервера LantoChat.
-// Этап 1: каркас — загрузка config.yaml, логирование с ротацией, инициализация БД, health-check.
+// Этап 2: пользователи, авторизация, роли, системная группа "general" и запреты для неё.
+
+// Dapper: маппинг колонок snake_case (display_name) в свойства PascalCase (DisplayName).
+DefaultTypeMap.MatchNamesWithUnderscores = true;
 
 var baseDir = AppContext.BaseDirectory;
 
@@ -58,10 +68,39 @@ try
     // Kestrel слушает порт из config.yaml (по умолчанию 7800).
     builder.WebHost.ConfigureKestrel(options => options.ListenAnyIP(config.Server.Port));
 
-    // Синглтоны инфраструктуры.
+    // Инфраструктура и секции конфигурации (доступны сервисам через DI).
     builder.Services.AddSingleton(config);
+    builder.Services.AddSingleton(config.Auth);
+    builder.Services.AddSingleton(config.Presence);
+    builder.Services.AddSingleton(config.Sessions);
+    builder.Services.AddSingleton(config.Files);
+    builder.Services.AddSingleton(config.Cleanup);
+    builder.Services.AddSingleton(config.ClientCleanup);
+    builder.Services.AddSingleton(config.Updates);
     builder.Services.AddSingleton(new Database(ResolvePath(config.Database.Path)));
     builder.Services.AddSingleton(new ServerPaths(rootDir));
+
+    // Репозитории и сервисы.
+    builder.Services.AddSingleton<UserRepository>();
+    builder.Services.AddSingleton<GroupRepository>();
+    builder.Services.AddSingleton<PasswordHasher>();
+    builder.Services.AddSingleton<TokenService>();
+    builder.Services.AddSingleton<AuthService>();
+    builder.Services.AddSingleton<GroupService>();
+
+    // Контроллеры REST API с едиными JSON-настройками.
+    // Null-поля (например, name = null у системной группы) передаются явно.
+    builder.Services.AddControllers().AddJsonOptions(o =>
+    {
+        o.JsonSerializerOptions.PropertyNamingPolicy = JsonNamingPolicy.CamelCase;
+        o.JsonSerializerOptions.Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping;
+        o.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter(JsonNamingPolicy.CamelCase));
+    });
+
+    // Аутентификация по Bearer-токену (заголовок Authorization).
+    builder.Services.AddAuthentication(TokenAuthenticationHandler.SchemeName)
+        .AddScheme<AuthenticationSchemeOptions, TokenAuthenticationHandler>(TokenAuthenticationHandler.SchemeName, _ => { });
+    builder.Services.AddAuthorization();
 
     var app = builder.Build();
 
@@ -74,6 +113,14 @@ try
     Directory.CreateDirectory(ResolvePath(config.Files.StoragePath));
     Directory.CreateDirectory(ResolvePath(config.Updates.Path));
 
+    // Системная группа "general" должна существовать до первого запроса.
+    await app.Services.GetRequiredService<GroupService>().EnsureSystemGroupAsync();
+
+    // Конвейер обработки запросов.
+    app.UseMiddleware<ExceptionHandlingMiddleware>();
+    app.UseAuthentication();
+    app.UseAuthorization();
+
     // Health-check — используется клиентом и инсталлятором для проверки доступности сервера.
     app.MapGet("/api/health", () => Results.Ok(new
     {
@@ -82,6 +129,8 @@ try
         protocolVersion = Protocol.Version,
         time = DateTime.UtcNow.ToString("o")
     }));
+
+    app.MapControllers();
 
     await app.RunAsync();
 }
