@@ -22,6 +22,9 @@ public sealed partial class MainViewModel : ObservableObject
 
     private static LocalizationService Loc => LocalizationService.Instance;
 
+    /// <summary>Является ли текущее подключение основной сессией пользователя (самая ранняя активная).</summary>
+    private bool _isPrimarySession = true;
+
     public MainViewModel(ApiClient api, WebSocketClient ws, AuthState auth)
     {
         _api = api;
@@ -71,6 +74,16 @@ public sealed partial class MainViewModel : ObservableObject
 
     /// <summary>Сессия завершена администратором.</summary>
     public event Action? TerminatedByAdmin;
+
+    /// <summary>Нужно показать Toast-уведомление: идентификатор чата, название чата, автор, текст.</summary>
+    public event Action<long, string, string, string>? NotificationRequested;
+
+    /// <summary>Открыть чат по идентификатору (например, при клике по уведомлению).</summary>
+    public void OpenGroup(long groupId)
+    {
+        var group = Groups.FirstOrDefault(g => g.Id == groupId);
+        if (group is not null && SelectedGroup?.Id != groupId) SelectedGroup = group;
+    }
 
     // ---------- Вычисляемые свойства для XAML ----------
 
@@ -293,7 +306,34 @@ public sealed partial class MainViewModel : ObservableObject
     {
         IsConnected = true;
         _ = LoadGroupsAsync();
+        _ = RefreshPrimarySessionAsync();
     });
+
+    /// <summary>
+    /// Определить, является ли текущее подключение основной сессией пользователя:
+    /// основной считается самая ранняя активная сессия (по connectedAt).
+    /// Нужно для настройки «уведомлять только в основной сессии».
+    /// </summary>
+    private async Task RefreshPrimarySessionAsync()
+    {
+        try
+        {
+            var profile = await _api.GetMyProfileAsync().ConfigureAwait(false);
+            var active = profile.Sessions
+                .Where(s => s.IsActive)
+                .OrderBy(s => s.ConnectedAt, StringComparer.Ordinal)
+                .ToList();
+            var mySessionId = _ws.SessionId;
+            _isPrimarySession = active.Count == 0
+                || string.IsNullOrEmpty(mySessionId)
+                || active[0].Id == mySessionId;
+        }
+        catch
+        {
+            // Если сервер недоступен, считаем сессию основной.
+            _isPrimarySession = true;
+        }
+    }
 
     private void OnWsDisconnected() => Post(() => IsConnected = false);
 
@@ -324,6 +364,12 @@ public sealed partial class MainViewModel : ObservableObject
 
                 case WsMessageTypes.GroupMembershipChanged:
                     _ = LoadGroupsAsync();
+                    break;
+
+                case WsMessageTypes.SessionConnected:
+                case WsMessageTypes.SessionDisconnected:
+                    // Состав активных сессий изменился — основная сессия могла смениться.
+                    _ = RefreshPrimarySessionAsync();
                     break;
 
                 case WsMessageTypes.MessageStatusChanged:
@@ -377,13 +423,41 @@ public sealed partial class MainViewModel : ObservableObject
         {
             AppendMessage(dto);
             _ = SendAckAsync(dto.Id, "read");
+            // Чат открыт, но окно может быть свёрнуто или неактивно — тогда показываем уведомление.
+            if (!IsWindowActive()) NotifyNewMessage(dto);
         }
         else
         {
             var group = Groups.FirstOrDefault(g => g.Id == dto.GroupId);
             if (group is not null) group.UnreadCount++;
             _ = SendAckAsync(dto.Id, "delivered");
+            NotifyNewMessage(dto);
         }
+    }
+
+    /// <summary>Активно ли главное окно приложения (пользователь видит ленту прямо сейчас).</summary>
+    private static bool IsWindowActive()
+    {
+        var window = System.Windows.Application.Current?.MainWindow;
+        return window is not null && window.IsActive && window.WindowState != System.Windows.WindowState.Minimized;
+    }
+
+    /// <summary>Показать Toast-уведомление о новом входящем сообщении с учётом настроек клиента.</summary>
+    private void NotifyNewMessage(MessageDto dto)
+    {
+        var settings = SettingsService.Instance.Current;
+        if (!settings.NotificationsEnabled) return;
+        if (settings.NotificationsOnlyPrimarySession && !_isPrimarySession) return;
+
+        var group = Groups.FirstOrDefault(g => g.Id == dto.GroupId);
+        var title = group?.DisplayName ?? Loc["app.title"];
+        var author = string.IsNullOrEmpty(dto.UserName) ? Loc["toast.unknown_user"] : dto.UserName;
+        var body = dto.Kind == "file"
+            ? string.Format(Loc["toast.file"], dto.Attachment?.FileName ?? "")
+            : (dto.Text ?? "");
+        if (body.Length > 200) body = body[..200] + "…";
+
+        NotificationRequested?.Invoke(dto.GroupId, title, author, body);
     }
 
     private void AppendMessage(MessageDto dto)

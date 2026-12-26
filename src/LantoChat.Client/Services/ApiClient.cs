@@ -75,6 +75,20 @@ public sealed class ApiClient : IDisposable
     public Task<List<UserDto>> GetUsersAsync(CancellationToken ct = default) =>
         SendAsync<List<UserDto>>(HttpMethod.Get, "/api/users", null, ct);
 
+    /// <summary>Профиль текущего пользователя: данные, активные сессии, сведения об очистке.</summary>
+    public Task<UserProfileDto> GetMyProfileAsync(CancellationToken ct = default) =>
+        SendAsync<UserProfileDto>(HttpMethod.Get, "/api/users/me/profile", null, ct);
+
+    /// <summary>Профиль пользователя по идентификатору.</summary>
+    public Task<UserProfileDto> GetUserProfileAsync(long userId, CancellationToken ct = default) =>
+        SendAsync<UserProfileDto>(HttpMethod.Get, $"/api/users/{userId}/profile", null, ct);
+
+    /// <summary>Проверить наличие обновления клиента: GET /api/client/check (426 — версия несовместима).</summary>
+    public Task<UpdateCheckResponse> CheckClientUpdateAsync(string currentVersion, CancellationToken ct = default) =>
+        SendAsync<UpdateCheckResponse>(HttpMethod.Get,
+            $"/api/client/check?current_version={Uri.EscapeDataString(currentVersion)}&locale={Uri.EscapeDataString(MachineInfoProvider.Locale)}",
+            null, ct);
+
     // ---------- Группы и сообщения ----------
 
     public Task<List<GroupDto>> GetGroupsAsync(CancellationToken ct = default) =>

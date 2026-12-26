@@ -1,6 +1,12 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
 
   <ItemGroup>
+    <!-- WinForms подключается только ради иконки в трее (NotifyIcon) и без глобальных using,
+         чтобы его типы не конфликтовали с одноимёнными типами WPF (Application, KeyEventArgs и т.д.). -->
+    <FrameworkReference Include="Microsoft.WindowsDesktop.App.WindowsForms" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\LantoChat.Shared\LantoChat.Shared.csproj" />
   </ItemGroup>
 

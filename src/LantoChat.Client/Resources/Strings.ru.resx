@@ -290,4 +290,25 @@
   <data name="error.server.internal_error" xml:space="preserve">
     <value>Ошибка сервера</value>
   </data>
+  <data name="tray.minimized_hint" xml:space="preserve">
+    <value>LantoChat свёрнут в трей. Двойной клик по значку откроет окно.</value>
+  </data>
+  <data name="toast.file" xml:space="preserve">
+    <value>Файл: {0}</value>
+  </data>
+  <data name="toast.unknown_user" xml:space="preserve">
+    <value>Неизвестный пользователь</value>
+  </data>
+  <data name="updates.title" xml:space="preserve">
+    <value>Обновления</value>
+  </data>
+  <data name="updates.none" xml:space="preserve">
+    <value>Установлена последняя версия.</value>
+  </data>
+  <data name="updates.available" xml:space="preserve">
+    <value>Доступна новая версия {0}.</value>
+  </data>
+  <data name="updates.check_error" xml:space="preserve">
+    <value>Не удалось проверить обновления.</value>
+  </data>
 </root>

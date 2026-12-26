@@ -102,11 +102,66 @@ public partial class App : Application
         window.Show();
     }
 
-    /// <summary>Показать главное окно чата и запустить WebSocket-клиент.</summary>
+    /// <summary>Показать главное окно чата, иконку в трее, Toast-уведомления и запустить WebSocket-клиент.</summary>
     private void ShowMain(AuthState auth)
     {
+        var settings = SettingsService.Instance;
         var vm = new MainViewModel(_api, _ws, auth);
         var window = new MainWindow { DataContext = vm };
+        var tray = new TrayIconService();
+        var toast = new ToastService();
+        var exitRequested = false;
+        var hintShown = false;
+
+        // Уведомления о новых сообщениях: клик открывает окно и нужный чат.
+        vm.NotificationRequested += (groupId, title, author, body) => toast.Show(groupId, title, author, body);
+        toast.Clicked += groupId =>
+        {
+            RestoreWindow(window);
+            vm.OpenGroup(groupId);
+        };
+
+        // Трей: открыть главное окно.
+        tray.OpenRequested += () => RestoreWindow(window);
+
+        // Трей: проверить обновления (скачивание и установка — этап 26).
+        tray.CheckUpdatesRequested += () => _ = CheckUpdatesAsync(window);
+
+        // Трей: смена языка без перезапуска.
+        tray.LanguageRequested += async lang =>
+        {
+            LocalizationService.Instance.SetLanguage(lang);
+            var current = settings.Current;
+            current.Language = lang;
+            await settings.SaveAsync(current);
+            tray.RefreshLocalization();
+        };
+
+        // Подписи трея обновляются при любой смене языка (в т.ч. из настроек).
+        EventHandler languageHandler = (_, _) => tray.RefreshLocalization();
+        LocalizationService.Instance.LanguageChanged += languageHandler;
+
+        // Трей: выход из приложения (в обход сворачивания).
+        tray.ExitRequested += () =>
+        {
+            exitRequested = true;
+            window.Close();
+        };
+
+        // Закрытие окна крестиком: при включённой настройке прячемся в трей.
+        window.Closing += (_, e) =>
+        {
+            if (!exitRequested && !_switchInProgress && settings.Current.MinimizeToTray)
+            {
+                e.Cancel = true;
+                window.Hide();
+                if (!hintShown)
+                {
+                    hintShown = true;
+                    tray.ShowBalloon(LocalizationService.T("app.title"), LocalizationService.T("tray.minimized_hint"));
+                }
+            }
+        };
 
         vm.LogoutRequested += async () =>
         {
@@ -147,12 +202,58 @@ public partial class App : Application
 
         window.Closed += (_, _) =>
         {
-            // Закрытие главного окна крестиком завершает приложение (сворачивание в трей — этап 16).
+            LocalizationService.Instance.LanguageChanged -= languageHandler;
+            tray.Dispose();
+            toast.Dispose();
             if (!_switchInProgress && Windows.Count == 0) Shutdown();
         };
 
         MainWindow = window;
         window.Show();
         _ = vm.StartAsync();
+    }
+
+    /// <summary>Показать главное окно из трея и вывести его на передний план.</summary>
+    private static void RestoreWindow(Window window)
+    {
+        if (!window.IsVisible) window.Show();
+        if (window.WindowState == WindowState.Minimized) window.WindowState = WindowState.Normal;
+        window.Activate();
+        // Кратковременный Topmost гарантированно поднимает окно поверх остальных.
+        window.Topmost = true;
+        window.Topmost = false;
+    }
+
+    /// <summary>
+    /// Проверка обновлений из меню трея: запрашивает /api/client/check и сообщает результат.
+    /// Скачивание и установка обновления реализуются на этапе 26.
+    /// </summary>
+    private async Task CheckUpdatesAsync(Window owner)
+    {
+        try
+        {
+            var check = await _api.CheckClientUpdateAsync(MachineInfoProvider.ClientVersion);
+            if (check.UpdateAvailable && !string.IsNullOrEmpty(check.Version))
+            {
+                MessageBox.Show(owner,
+                    string.Format(LocalizationService.T("updates.available"), check.Version),
+                    LocalizationService.T("updates.title"), MessageBoxButton.OK, MessageBoxImage.Information);
+            }
+            else
+            {
+                MessageBox.Show(owner, LocalizationService.T("updates.none"),
+                    LocalizationService.T("updates.title"), MessageBoxButton.OK, MessageBoxImage.Information);
+            }
+        }
+        catch (ApiException ex) when (ex.StatusCode == 426)
+        {
+            MessageBox.Show(owner, LocalizationService.TE(ErrorKeys.ClientVersionUnsupported),
+                LocalizationService.T("updates.title"), MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+        catch
+        {
+            MessageBox.Show(owner, LocalizationService.T("updates.check_error"),
+                LocalizationService.T("updates.title"), MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
     }
 }

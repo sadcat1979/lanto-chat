@@ -1,0 +1,117 @@
+using System.Drawing;
+using System.Drawing.Drawing2D;
+using System.Windows.Forms;
+
+namespace LantoChat.Client.Services;
+
+/// <summary>
+/// Иконка в системном трее и её контекстное меню:
+/// Открыть / Проверить обновления / Язык (Русский, English) / Выход.
+/// </summary>
+public sealed class TrayIconService : IDisposable
+{
+    private readonly NotifyIcon _icon;
+    private readonly ContextMenuStrip _menu;
+    private readonly ToolStripMenuItem _openItem;
+    private readonly ToolStripMenuItem _checkUpdatesItem;
+    private readonly ToolStripMenuItem _languageItem;
+    private readonly ToolStripMenuItem _languageRuItem;
+    private readonly ToolStripMenuItem _languageEnItem;
+    private readonly ToolStripMenuItem _exitItem;
+
+    /// <summary>Открыть главное окно (двойной клик по иконке или пункт «Открыть»).</summary>
+    public event Action? OpenRequested;
+
+    /// <summary>Проверить обновления.</summary>
+    public event Action? CheckUpdatesRequested;
+
+    /// <summary>Выбран язык интерфейса: "ru" или "en".</summary>
+    public event Action<string>? LanguageRequested;
+
+    /// <summary>Выход из приложения.</summary>
+    public event Action? ExitRequested;
+
+    public TrayIconService()
+    {
+        _menu = new ContextMenuStrip();
+
+        _openItem = new ToolStripMenuItem("", null, (_, _) => OpenRequested?.Invoke());
+        _checkUpdatesItem = new ToolStripMenuItem("", null, (_, _) => CheckUpdatesRequested?.Invoke());
+        _languageItem = new ToolStripMenuItem();
+        _languageRuItem = new ToolStripMenuItem("", null, (_, _) => LanguageRequested?.Invoke("ru"));
+        _languageEnItem = new ToolStripMenuItem("", null, (_, _) => LanguageRequested?.Invoke("en"));
+        _exitItem = new ToolStripMenuItem("", null, (_, _) => ExitRequested?.Invoke());
+
+        _languageItem.DropDownItems.Add(_languageRuItem);
+        _languageItem.DropDownItems.Add(_languageEnItem);
+
+        _menu.Items.Add(_openItem);
+        _menu.Items.Add(_checkUpdatesItem);
+        _menu.Items.Add(_languageItem);
+        _menu.Items.Add(new ToolStripSeparator());
+        _menu.Items.Add(_exitItem);
+
+        _icon = new NotifyIcon
+        {
+            Icon = CreateTrayIcon(),
+            Visible = true,
+            ContextMenuStrip = _menu
+        };
+        _icon.DoubleClick += (_, _) => OpenRequested?.Invoke();
+
+        RefreshLocalization();
+    }
+
+    /// <summary>Обновить подписи пунктов меню и подсказку при смене языка.</summary>
+    public void RefreshLocalization()
+    {
+        var loc = LocalizationService.Instance;
+        _openItem.Text = loc["tray.open"];
+        _checkUpdatesItem.Text = loc["tray.check_updates"];
+        _languageItem.Text = loc["tray.language"];
+        _languageRuItem.Text = loc["language.ru"];
+        _languageEnItem.Text = loc["language.en"];
+        _exitItem.Text = loc["tray.exit"];
+        _icon.Text = loc["app.title"];
+    }
+
+    /// <summary>Показать всплывающую подсказку Windows (например, «свёрнуто в трей»).</summary>
+    public void ShowBalloon(string title, string text)
+    {
+        try
+        {
+            _icon.ShowBalloonTip(3000, title, text, ToolTipIcon.Info);
+        }
+        catch
+        {
+            // Подсказка не критична.
+        }
+    }
+
+    /// <summary>Нарисовать простую иконку: синий круг с белой буквой L.</summary>
+    private static Icon CreateTrayIcon()
+    {
+        using var bitmap = new Bitmap(32, 32);
+        using (var g = Graphics.FromImage(bitmap))
+        {
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            g.Clear(Color.Transparent);
+            using var brush = new SolidBrush(Color.FromArgb(37, 99, 235));
+            g.FillEllipse(brush, 1, 1, 30, 30);
+            using var font = new Font("Segoe UI", 18, FontStyle.Bold, GraphicsUnit.Pixel);
+            using var white = new SolidBrush(Color.White);
+            using var format = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center };
+            g.DrawString("L", font, white, new RectangleF(0, 0, 32, 32), format);
+        }
+        var handle = bitmap.GetHicon();
+        using var temp = Icon.FromHandle(handle);
+        return (Icon)temp.Clone();
+    }
+
+    public void Dispose()
+    {
+        _icon.Visible = false;
+        _icon.Dispose();
+        _menu.Dispose();
+    }
+}
