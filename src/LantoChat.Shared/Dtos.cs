@@ -341,6 +341,18 @@ public sealed class ClientCleanupReportViewDto
     public List<string> Errors { get; set; } = new();
 }
 
+/// <summary>Результат импорта ZIP-архива с данными сервера.</summary>
+public sealed class ImportResultDto
+{
+    public string ImportedAt { get; set; } = "";
+    /// <summary>Время экспорта исходного архива.</summary>
+    public string ExportedAt { get; set; } = "";
+    /// <summary>Сколько строк импортировано по таблицам.</summary>
+    public Dictionary<string, int> Tables { get; set; } = new();
+    /// <summary>Сколько файлов вложений восстановлено.</summary>
+    public int Files { get; set; }
+}
+
 /// <summary>Ответ сервера на проверку обновлений клиента.</summary>
 public sealed class UpdateCheckResponse
 {

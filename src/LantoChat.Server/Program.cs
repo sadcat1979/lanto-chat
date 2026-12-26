@@ -67,7 +67,12 @@ try
     builder.Host.UseSerilog();
 
     // Kestrel слушает порт из config.yaml (по умолчанию 7800).
-    builder.WebHost.ConfigureKestrel(options => options.ListenAnyIP(config.Server.Port));
+    builder.WebHost.ConfigureKestrel(options =>
+    {
+        options.ListenAnyIP(config.Server.Port);
+        // Импорт ZIP-архива может быть большим (вложения); загрузка файлов идёт чанками по 512 КБ.
+        options.Limits.MaxRequestBodySize = 8L * 1024 * 1024 * 1024;
+    });
 
     // Инфраструктура и секции конфигурации (доступны сервисам через DI).
     builder.Services.AddSingleton(config);
@@ -105,6 +110,7 @@ try
     builder.Services.AddSingleton<FileStorageService>();
     builder.Services.AddSingleton<ChatWebSocketHandler>();
     builder.Services.AddSingleton<GroupService>();
+    builder.Services.AddSingleton<BackupService>();
     builder.Services.AddSingleton<ServerCleanupService>();
     builder.Services.AddHostedService(sp => sp.GetRequiredService<ServerCleanupService>());
     builder.Services.AddSingleton<ClientCleanupDispatchService>();
