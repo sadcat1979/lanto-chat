@@ -25,6 +25,7 @@ public sealed class ChatWebSocketHandler
     private readonly SessionService _sessions;
     private readonly SessionSyncService _sync;
     private readonly GroupRepository _groupsRepo;
+    private readonly ClientCleanupDispatchService _cleanupDispatch;
     private readonly ILogger<ChatWebSocketHandler> _logger;
 
     public ChatWebSocketHandler(
@@ -36,6 +37,7 @@ public sealed class ChatWebSocketHandler
         SessionService sessions,
         SessionSyncService sync,
         GroupRepository groupsRepo,
+        ClientCleanupDispatchService cleanupDispatch,
         ILogger<ChatWebSocketHandler> logger)
     {
         _connections = connections;
@@ -46,6 +48,7 @@ public sealed class ChatWebSocketHandler
         _sessions = sessions;
         _sync = sync;
         _groupsRepo = groupsRepo;
+        _cleanupDispatch = cleanupDispatch;
         _logger = logger;
     }
 
@@ -110,6 +113,10 @@ public sealed class ChatWebSocketHandler
                 serverTime = TimeUtil.NowIso(),
                 protocolVersion = Protocol.Version
             })).ConfigureAwait(false);
+
+            // Клиентская очистка: актуальный конфиг (cleanup_config_update) и досылка
+            // пропущенной очистки по расписанию (cleanup_command), если включено.
+            await _cleanupDispatch.OnSessionConnectedAsync(connection, context.RequestAborted).ConfigureAwait(false);
 
             await ReceiveLoopAsync(connection, context.RequestAborted).ConfigureAwait(false);
         }
@@ -205,7 +212,12 @@ public sealed class ChatWebSocketHandler
                 await _sessions.HeartbeatAsync(connection, ct).ConfigureAwait(false);
                 break;
 
-            // cleanup_report обрабатывается на этапе 11.
+            case WsMessageTypes.CleanupReport:
+                var report = JsonDefaults.Deserialize<CleanupReportDto>(json);
+                if (report is not null)
+                    await _cleanupDispatch.HandleReportAsync(connection, report, ct).ConfigureAwait(false);
+                break;
+
             default:
                 _logger.LogDebug("Неизвестный тип WS-сообщения {Type} от {Username}", type, connection.Username);
                 break;

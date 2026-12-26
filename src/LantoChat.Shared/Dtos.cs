@@ -282,6 +282,65 @@ public sealed class CleanupConfigUpdateDto
     public bool RunWhenClientConnects { get; set; }
 }
 
+/// <summary>Состояние одной сессии по последней команде клиентской очистки (для админ-панели).</summary>
+public sealed class ClientCleanupSessionStatusDto
+{
+    public string SessionId { get; set; } = "";
+    public long UserId { get; set; }
+    public string? Username { get; set; }
+    public string? ComputerName { get; set; }
+    public string? IpAddress { get; set; }
+    public string? ConnectedAt { get; set; }
+    /// <summary>Отчиталась ли сессия о выполнении команды.</summary>
+    public bool Reported { get; set; }
+    public string? ExecutedAt { get; set; }
+    public long? FreedBytes { get; set; }
+    public Dictionary<string, int>? Deleted { get; set; }
+    public List<string>? Errors { get; set; }
+}
+
+/// <summary>Итог последней команды клиентской очистки: кому отправлена, кто отчитался, кто нет.</summary>
+public sealed class ClientCleanupCommandStatusDto
+{
+    public string CommandId { get; set; } = "";
+    public string IssuedAt { get; set; } = "";
+    public int RetentionDays { get; set; }
+    public List<string> Categories { get; set; } = new();
+    /// <summary>Идентификатор пользователя, если команда была адресована одному пользователю; null — всем.</summary>
+    public long? UserId { get; set; }
+    /// <summary>Команда выдана по расписанию (а не вручную).</summary>
+    public bool Scheduled { get; set; }
+    public int TotalSessions { get; set; }
+    public int ReportedSessions { get; set; }
+    public int PendingSessions { get; set; }
+    public List<ClientCleanupSessionStatusDto> Sessions { get; set; } = new();
+}
+
+/// <summary>Сводка для вкладки «Клиентские профили»: конфиг, следующее расписание, последняя команда.</summary>
+public sealed class ClientCleanupStatusDto
+{
+    public ClientCleanupConfigDto Config { get; set; } = new();
+    /// <summary>Время следующего запуска по расписанию (локальное время сервера, ISO-8601).</summary>
+    public string? NextRunAt { get; set; }
+    public ClientCleanupCommandStatusDto? LastCommand { get; set; }
+}
+
+/// <summary>Строка таблицы отчётов клиентской очистки (для админ-панели).</summary>
+public sealed class ClientCleanupReportViewDto
+{
+    public long Id { get; set; }
+    public string CommandId { get; set; } = "";
+    public long? UserId { get; set; }
+    public string? Username { get; set; }
+    public string? SessionId { get; set; }
+    public string? ComputerName { get; set; }
+    public string ExecutedAt { get; set; } = "";
+    public string ReceivedAt { get; set; } = "";
+    public long FreedBytes { get; set; }
+    public Dictionary<string, int> Deleted { get; set; } = new();
+    public List<string> Errors { get; set; } = new();
+}
+
 /// <summary>Ответ сервера на проверку обновлений клиента.</summary>
 public sealed class UpdateCheckResponse
 {

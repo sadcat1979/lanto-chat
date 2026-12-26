@@ -225,6 +225,9 @@ public sealed class SessionService
     /// <summary>Время последней клиентской очистки пользователя.</summary>
     public Task<string?> GetLastCleanupAtAsync(long userId, CancellationToken ct = default) => _sessions.GetLastCleanupAtAsync(userId, ct);
 
+    /// <summary>Зафиксировать время последней клиентской очистки сессии (из cleanup_report).</summary>
+    public Task SetLastCleanupAsync(string sessionId, string at, CancellationToken ct = default) => _sessions.SetLastCleanupAsync(sessionId, at, ct);
+
     /// <summary>Получить сессию по идентификатору.</summary>
     public Task<SessionRow?> GetByIdAsync(string id, CancellationToken ct = default) => _sessions.GetByIdAsync(id, ct);
 

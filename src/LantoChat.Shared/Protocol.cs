@@ -90,6 +90,7 @@ public static class ErrorKeys
     public const string SessionNotFound = "session.not_found";
     public const string SessionTerminated = "session.terminated";
     public const string SessionLimitReached = "session.limit_reached";
+    public const string NoActiveSessions = "session.none_active";
     public const string UpdateNotFound = "update.not_found";
     public const string UpdateVersionInvalid = "update.version_invalid";
     public const string ValidationFailed = "validation.failed";

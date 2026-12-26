@@ -80,6 +80,7 @@ try
     builder.Services.AddSingleton(config.Updates);
     builder.Services.AddSingleton(new Database(ResolvePath(config.Database.Path)));
     builder.Services.AddSingleton(new ServerPaths(rootDir));
+    builder.Services.AddSingleton(new ConfigFileRef(configPath));
 
     // Репозитории и сервисы.
     builder.Services.AddSingleton<UserRepository>();
@@ -90,6 +91,7 @@ try
     builder.Services.AddSingleton<SessionRepository>();
     builder.Services.AddSingleton<AttachmentRepository>();
     builder.Services.AddSingleton<CleanupRepository>();
+    builder.Services.AddSingleton<ClientCleanupRepository>();
     builder.Services.AddSingleton<ServerSettingsRepository>();
     builder.Services.AddSingleton<PasswordHasher>();
     builder.Services.AddSingleton<TokenService>();
@@ -105,6 +107,8 @@ try
     builder.Services.AddSingleton<GroupService>();
     builder.Services.AddSingleton<ServerCleanupService>();
     builder.Services.AddHostedService(sp => sp.GetRequiredService<ServerCleanupService>());
+    builder.Services.AddSingleton<ClientCleanupDispatchService>();
+    builder.Services.AddHostedService(sp => sp.GetRequiredService<ClientCleanupDispatchService>());
     builder.Services.AddHostedService<PresenceMonitorService>();
 
     // Контроллеры REST API с едиными JSON-настройками.
