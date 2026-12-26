@@ -29,6 +29,9 @@ public partial class App : Application
     /// <summary>Модель представления главного окна текущей сессии (для команд извне).</summary>
     private MainViewModel? _mainVm;
 
+    /// <summary>Пути из контекстного меню, пришедшие до готовности главного окна (например, во время входа).</summary>
+    private readonly List<string> _pendingExternalPaths = new();
+
     protected override async void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
@@ -42,18 +45,18 @@ public partial class App : Application
         // Скачанное обновление могло уже быть установлено — снять флаг установки при выходе.
         UpdateInstaller.ClearPendingIfInstalled();
 
-        // Single-instance: второй экземпляр передаёт путь (--send) первому и завершается.
+        // Single-instance: второй экземпляр передаёт пути (--send) первому и завершается.
         _instanceId = SingleInstance.LoadOrCreateInstallId();
         _mutex = SingleInstance.AcquireMutex(_instanceId, out var isFirst);
         if (!isFirst)
         {
-            var sendPath = ParseSendArg(e.Args);
-            SingleInstance.TryNotify(_instanceId, sendPath);
+            var sendPaths = ParseSendArgs(e.Args);
+            SingleInstance.TryNotify(_instanceId, sendPaths);
             Shutdown();
             return;
         }
 
-        // Основной экземпляр слушает pipe: показать окно и/или принять файл из меню Explorer.
+        // Основной экземпляр слушает pipe: показать окно и/или принять файлы из меню Explorer.
         SingleInstance.Listen(_instanceId, OnExternalCommand);
 
         // Пункт контекстного меню Explorer: подпись на текущем языке, перезапись при смене языка.
@@ -105,24 +108,43 @@ public partial class App : Application
         }
     }
 
-    /// <summary>Разобрать аргумент запуска --send "&lt;путь&gt;" (пункт контекстного меню Explorer).</summary>
-    private static string? ParseSendArg(string[] args) =>
-        args is [var flag, var path, ..] && flag.Equals("--send", StringComparison.OrdinalIgnoreCase)
-            ? path
-            : null;
+    /// <summary>Разобрать аргументы запуска --send "&lt;путь1&gt;" "&lt;путь2&gt;" … (пункт контекстного меню Explorer).</summary>
+    private static string[] ParseSendArgs(string[] args)
+    {
+        if (args.Length < 2 || !args[0].Equals("--send", StringComparison.OrdinalIgnoreCase))
+            return Array.Empty<string>();
+        return args.Skip(1).Where(p => !string.IsNullOrWhiteSpace(p)).ToArray();
+    }
 
     /// <summary>
-    /// Команда от второго экземпляра: показать главное окно и (если передан путь)
-    /// отправить файл/папку в текущий чат.
+    /// Команда от второго экземпляра: показать главное окно и (если переданы пути)
+    /// предложить выбрать получателя для файлов/папок из контекстного меню.
     /// </summary>
-    private void OnExternalCommand(string? path)
+    private void OnExternalCommand(string[] paths)
     {
         Dispatcher.Invoke(() =>
         {
             if (MainWindow is Window window) RestoreWindow(window);
-            if (!string.IsNullOrWhiteSpace(path) && _mainVm is not null)
-                _mainVm.EnqueueExternalFiles(new[] { path });
+            if (_mainVm is null)
+            {
+                // Главное окно ещё не создано (идёт вход) — отправим после входа.
+                _pendingExternalPaths.AddRange(paths);
+                return;
+            }
+            if (paths.Length > 0) _mainVm.EnqueueExternalFiles(paths);
         });
+    }
+
+    /// <summary>
+    /// Диалог выбора получателя для файлов из контекстного меню Explorer:
+    /// файлы уходят только в чат, выбранный пользователем.
+    /// </summary>
+    private void ShowRecipientPicker(Window owner, MainViewModel vm, IReadOnlyList<string> paths)
+    {
+        RestoreWindow(owner);
+        var picker = new RecipientPickerWindow(vm, paths) { Owner = owner };
+        if (picker.ShowDialog() == true && picker.ChosenGroup is not null)
+            _ = vm.SendFilesToGroupAsync(picker.ChosenGroup, paths);
     }
 
     /// <summary>Зарегистрировать пункт меню Explorer и перезаписывать его подпись при смене языка.</summary>
@@ -131,8 +153,23 @@ public partial class App : Application
         var exe = Environment.ProcessPath;
         if (string.IsNullOrEmpty(exe)) return;
 
-        void Update() => ShellContextMenu.Register(exe, LocalizationService.T("shell.send_to"));
+        void Update()
+        {
+            if (SettingsService.Instance.Current.ShellMenuEnabled)
+            {
+                ShellContextMenu.Register(exe, LocalizationService.T("shell.send_to"));
+            }
+            else
+            {
+                ShellContextMenu.Unregister();
+            }
+            // Мусор от предыдущих версий убираем при любом состоянии пункта меню.
+            ShellContextMenu.CleanupLegacy();
+        }
+
         Update();
+        // Modern-часть (Windows 11): привести sparse-пакет в соответствие с настройкой в фоне.
+        _ = ShellContextMenu.SyncModernAsync(exe, SettingsService.Instance.Current.ShellMenuEnabled);
         LocalizationService.Instance.LanguageChanged += (_, _) => Update();
     }
 
@@ -213,6 +250,9 @@ public partial class App : Application
 
         // Уведомления о новых сообщениях: клик открывает окно и нужный чат.
         vm.NotificationRequested += (groupId, title, author, body) => toast.Show(groupId, title, author, body);
+
+        // Красный бейдж на иконке в трее при наличии непрочитанных сообщений.
+        vm.UnreadStateChanged += tray.SetUnread;
 
         // Окно собственного профиля: сессии (мультилогин) и сведения о клиентской очистке.
         vm.ProfileRequested += () =>
@@ -327,10 +367,21 @@ public partial class App : Application
             if (!_switchInProgress && Windows.Count == 0) Shutdown();
         };
 
+        // Файлы из контекстного меню Explorer: диалог выбора получателя.
+        vm.ExternalSendRequested += paths => ShowRecipientPicker(window, vm, paths);
+
         MainWindow = window;
         _mainVm = vm;
         window.Show();
         _ = vm.StartAsync();
+
+        // Пути, пришедшие до входа в аккаунт, — предложить выбрать получателя сейчас.
+        if (_pendingExternalPaths.Count > 0)
+        {
+            var pending = _pendingExternalPaths.ToArray();
+            _pendingExternalPaths.Clear();
+            vm.EnqueueExternalFiles(pending);
+        }
     }
 
     /// <summary>Освободить мьютекс единственного экземпляра и при включённой настройке установить обновление.</summary>

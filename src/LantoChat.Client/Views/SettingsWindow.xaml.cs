@@ -38,6 +38,7 @@ public partial class SettingsWindow : Window
         NotificationsOnlyPrimarySession = source.NotificationsOnlyPrimarySession,
         ClientCleanupEnabled = source.ClientCleanupEnabled,
         ClientCleanupRetentionDays = source.ClientCleanupRetentionDays,
+        ShellMenuEnabled = source.ShellMenuEnabled,
     };
 
     /// <summary>Заполнить контролы из копии настроек.</summary>
@@ -53,6 +54,7 @@ public partial class SettingsWindow : Window
             NotificationsPrimaryCheck.IsChecked = _settings.NotificationsOnlyPrimarySession;
             CleanupEnabledCheck.IsChecked = _settings.ClientCleanupEnabled;
             RetentionBox.Text = _settings.ClientCleanupRetentionDays.ToString();
+            ShellMenuCheck.IsChecked = _settings.ShellMenuEnabled;
         }
         finally
         {
@@ -78,6 +80,40 @@ public partial class SettingsWindow : Window
         _settings.NotificationsOnlyPrimarySession = NotificationsPrimaryCheck.IsChecked == true;
         _settings.ClientCleanupEnabled = CleanupEnabledCheck.IsChecked == true;
         _ = SaveAsync(applyLanguage: false);
+    }
+
+    /// <summary>
+    /// Пункт контекстного меню Проводника включён/выключен:
+    /// регистрируем или удаляем классический ключ и sparse-пакет modern-меню.
+    /// </summary>
+    private void OnShellMenuChanged(object sender, RoutedEventArgs e)
+    {
+        if (_loading) return;
+        _settings.ShellMenuEnabled = ShellMenuCheck.IsChecked == true;
+        _ = SaveAsync(applyLanguage: false);
+
+        var exe = Environment.ProcessPath;
+        if (string.IsNullOrEmpty(exe)) return;
+        if (_settings.ShellMenuEnabled)
+        {
+            ShellContextMenu.Register(exe, LocalizationService.T("shell.send_to"));
+            _ = ShellContextMenu.SyncModernAsync(exe, true);
+        }
+        else
+        {
+            ShellContextMenu.Unregister();
+            _ = ShellContextMenu.SyncModernAsync(exe, false);
+        }
+    }
+
+    /// <summary>Удалить пункты контекстного меню, оставшиеся от предыдущих версий.</summary>
+    private void OnShellCleanupClick(object sender, RoutedEventArgs e)
+    {
+        var removed = ShellContextMenu.CleanupLegacy();
+        ShellCleanupText.Text = removed > 0
+            ? LocalizationService.T("settings.shell_cleanup_done", removed)
+            : LocalizationService.T("settings.shell_cleanup_none");
+        ShellCleanupText.Visibility = Visibility.Visible;
     }
 
     /// <summary>Срок хранения: ввод подтверждён потери фокуса (или Enter).</summary>

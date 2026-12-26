@@ -57,10 +57,10 @@ public static class SingleInstance
     }
 
     /// <summary>
-    /// Отправить команду работающему экземпляру: path — файл/папка из контекстного меню
-    /// (пустая строка — просто показать окно). false — экземпляр не отвечает.
+    /// Отправить команду работающему экземпляру: paths — файлы/папки из контекстного меню
+    /// (пустой список — просто показать окно). false — экземпляр не отвечает.
     /// </summary>
-    public static bool TryNotify(string instanceId, string? path)
+    public static bool TryNotify(string instanceId, IReadOnlyList<string> paths)
     {
         try
         {
@@ -68,7 +68,7 @@ public static class SingleInstance
                 PipeOptions.Asynchronous);
             client.Connect(1500);
             using var writer = new StreamWriter(client, Encoding.UTF8) { AutoFlush = true };
-            writer.WriteLine(path ?? "");
+            foreach (var path in paths) writer.WriteLine(path);
             return true;
         }
         catch
@@ -79,10 +79,10 @@ public static class SingleInstance
     }
 
     /// <summary>
-    /// Слушать pipe в фоне: на каждую строку (путь файла или пустая строка) вызывать handler.
+    /// Слушать pipe в фоне: на каждую команду (список путей или пустой список) вызывать handler.
     /// Цикл не завершается — перезапуск слушателя после каждой команды.
     /// </summary>
-    public static void Listen(string instanceId, Action<string?> handler)
+    public static void Listen(string instanceId, Action<string[]> handler)
     {
         _ = Task.Run(async () =>
         {
@@ -94,8 +94,9 @@ public static class SingleInstance
                         PipeTransmissionMode.Byte, PipeOptions.Asynchronous);
                     await server.WaitForConnectionAsync().ConfigureAwait(false);
                     using var reader = new StreamReader(server, Encoding.UTF8);
-                    var line = await reader.ReadLineAsync().ConfigureAwait(false);
-                    handler(line);
+                    var text = await reader.ReadToEndAsync().ConfigureAwait(false);
+                    var paths = text.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+                    handler(paths);
                 }
                 catch
                 {

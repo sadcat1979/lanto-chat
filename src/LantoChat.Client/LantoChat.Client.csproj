@@ -17,6 +17,8 @@
   <ItemGroup>
     <!-- Цветные спрайты эмодзи Twemoji (CC-BY 4.0) встраиваются в сборку как WPF-ресурсы. -->
     <Resource Include="Assets\Emoji\*.png" />
+    <!-- Иконка приложения: панель задач, заголовок окна, Alt+Tab. -->
+    <Resource Include="Assets\app.ico" />
   </ItemGroup>
 
   <PropertyGroup>
@@ -27,6 +29,8 @@
     <UseWPF>true</UseWPF>
     <Version>1.0.0</Version>
     <AssemblyName>LantoChat.Client</AssemblyName>
+    <!-- Иконка exe: панель задач, Alt+Tab, заголовок окна, ярлыки. -->
+    <ApplicationIcon>Assets\app.ico</ApplicationIcon>
   </PropertyGroup>
 
 </Project>

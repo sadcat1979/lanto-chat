@@ -524,6 +524,36 @@
   <data name="shell.send_to" xml:space="preserve">
     <value>Send to LantoChat</value>
   </data>
+  <data name="send.pick.title" xml:space="preserve">
+    <value>Send to LantoChat</value>
+  </data>
+  <data name="send.pick.files" xml:space="preserve">
+    <value>Files to send:</value>
+  </data>
+  <data name="send.pick.to" xml:space="preserve">
+    <value>Send to:</value>
+  </data>
+  <data name="send.pick.search" xml:space="preserve">
+    <value>Search chats</value>
+  </data>
+  <data name="send.pick.empty" xml:space="preserve">
+    <value>No chats found</value>
+  </data>
+  <data name="send.pick.send" xml:space="preserve">
+    <value>Send</value>
+  </data>
+  <data name="settings.shell_menu" xml:space="preserve">
+    <value>“Send to LantoChat” item in the Explorer context menu</value>
+  </data>
+  <data name="settings.shell_cleanup" xml:space="preserve">
+    <value>Clean up old menu items</value>
+  </data>
+  <data name="settings.shell_cleanup_done" xml:space="preserve">
+    <value>Old menu items removed: {0}</value>
+  </data>
+  <data name="settings.shell_cleanup_none" xml:space="preserve">
+    <value>No old menu items found</value>
+  </data>
   <data name="tray.settings" xml:space="preserve">
     <value>Settings</value>
   </data>

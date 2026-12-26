@@ -23,4 +23,7 @@ public sealed class ClientSettings
 
     /// <summary>Локальный срок хранения данных для fallback-очистки, дней.</summary>
     public int ClientCleanupRetentionDays { get; set; } = 30;
+
+    /// <summary>Показывать пункт «Отправить в LantoChat» в контекстном меню Проводника.</summary>
+    public bool ShellMenuEnabled { get; set; } = true;
 }

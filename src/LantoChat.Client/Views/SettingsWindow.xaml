@@ -45,6 +45,20 @@
                   Content="{Binding [settings.cleanup_enabled], Source={x:Static services:LocalizationService.Instance}}"
                   Checked="OnFlagChanged" Unchecked="OnFlagChanged" Margin="0,0,0,10" />
 
+        <!-- Пункт контекстного меню Проводника: включить/выключить и очистить старые пункты -->
+        <CheckBox x:Name="ShellMenuCheck"
+                  AutomationProperties.AutomationId="SettingsShellMenuCheck"
+                  Content="{Binding [settings.shell_menu], Source={x:Static services:LocalizationService.Instance}}"
+                  Checked="OnShellMenuChanged" Unchecked="OnShellMenuChanged" Margin="0,0,0,6" />
+        <Button x:Name="ShellCleanupButton"
+                AutomationProperties.AutomationId="SettingsShellCleanupButton"
+                Content="{Binding [settings.shell_cleanup], Source={x:Static services:LocalizationService.Instance}}"
+                HorizontalAlignment="Left" Padding="10,3" FontSize="12" Click="OnShellCleanupClick" />
+        <TextBlock x:Name="ShellCleanupText"
+                   AutomationProperties.AutomationId="SettingsShellCleanupText"
+                   Foreground="#16A34A" FontSize="12" Margin="0,6,0,0"
+                   Visibility="Collapsed" />
+
         <!-- Срок хранения для локальной (fallback) очистки -->
         <StackPanel Orientation="Horizontal">
             <TextBlock Text="{Binding [settings.cleanup_retention], Source={x:Static services:LocalizationService.Instance}}"

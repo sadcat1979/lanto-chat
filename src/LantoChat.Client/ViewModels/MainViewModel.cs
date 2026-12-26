@@ -194,8 +194,6 @@ public sealed partial class MainViewModel : ObservableObject
         {
             _ = LoadHistoryAsync(reset: true);
             _ = LoadMembersAsync(value.Id);
-            // Файлы из контекстного меню Explorer, пришедшие до выбора чата.
-            _ = FlushExternalFilesAsync();
         }
         else
         {
@@ -206,36 +204,25 @@ public sealed partial class MainViewModel : ObservableObject
 
     // ---------- Файлы извне (контекстное меню Explorer, --send) ----------
 
-    /// <summary>Пути, переданные вторым экземпляром клиента, ещё не отправленные (нет выбранного чата).</summary>
-    private readonly List<string> _pendingExternalFiles = new();
+    /// <summary>Запрос на выбор получателя для файлов из контекстного меню (диалог показывает App).</summary>
+    public event Action<IReadOnlyList<string>>? ExternalSendRequested;
 
     /// <summary>
     /// Принять файлы/папки от контекстного меню Explorer (второй экземпляр → pipe → здесь).
-    /// Если чат уже выбран — отправляет сразу, иначе копит до выбора чата.
+    /// Получатель не известен: App показывает диалог выбора чата.
     /// </summary>
-    public void EnqueueExternalFiles(IEnumerable<string> paths)
+    public void EnqueueExternalFiles(IReadOnlyList<string> paths)
     {
-        foreach (var path in paths)
-        {
-            if (!string.IsNullOrWhiteSpace(path)) _pendingExternalFiles.Add(path);
-        }
-        _ = FlushExternalFilesAsync();
+        var valid = paths.Where(p => !string.IsNullOrWhiteSpace(p)).ToArray();
+        if (valid.Length == 0) return;
+        ExternalSendRequested?.Invoke(valid);
     }
 
-    /// <summary>Отправить накопленные внешние файлы, как только выбран чат.</summary>
-    private async Task FlushExternalFilesAsync()
+    /// <summary>Отправить файлы/папки в выбранный в диалоге чат (чат становится текущим).</summary>
+    public async Task SendFilesToGroupAsync(GroupItemViewModel group, IReadOnlyList<string> paths)
     {
-        if (SelectedGroup is null || _pendingExternalFiles.Count == 0) return;
-        var batch = _pendingExternalFiles.ToArray();
-        _pendingExternalFiles.Clear();
-        try
-        {
-            await SendFilesAsync(batch).ConfigureAwait(false);
-        }
-        catch
-        {
-            // Ошибка отправки показывается через ErrorMessage внутри SendFilesAsync.
-        }
+        if (SelectedGroup?.Id != group.Id) SelectedGroup = group;
+        await SendFilesAsync(paths).ConfigureAwait(false);
     }
 
     /// <summary>Загрузить участников чата с их присутствием (для индикаторов и тултипов в шапке).</summary>
@@ -288,6 +275,7 @@ public sealed partial class MainViewModel : ObservableObject
                 MergeGroups(groups);
                 if (SelectedGroup is null && Groups.Count > 0)
                     SelectedGroup = Groups[0];
+                NotifyUnreadState(); // бейдж в трее учитывает счётчики, пришедшие с сервера
             });
         }
         catch (ApiException ex)
@@ -772,6 +760,7 @@ public sealed partial class MainViewModel : ObservableObject
         {
             var group = Groups.FirstOrDefault(g => g.Id == dto.GroupId);
             if (group is not null) group.UnreadCount++;
+            NotifyUnreadState();
             _ = SendAckAsync(dto.Id, "delivered");
             NotifyNewMessage(dto);
         }
@@ -817,6 +806,25 @@ public sealed partial class MainViewModel : ObservableObject
     {
         var group = Groups.FirstOrDefault(g => g.Id == groupId);
         if (group is not null) group.UnreadCount = count;
+        NotifyUnreadState();
+    }
+
+    /// <summary>Изменилось ли наличие непрочитанных сообщений (для иконки в трее).</summary>
+    public event Action<bool>? UnreadStateChanged;
+
+    /// <summary>Последнее переданное в трей состояние непрочитанных (чтобы не дёргать без изменений).</summary>
+    private bool _trayUnread;
+
+    /// <summary>
+    /// Пересчитать «есть ли хоть одно непрочитанное сообщение» и уведомить трей
+    /// (в трее отображается красный бейдж на иконке при наличии непрочитанных).
+    /// </summary>
+    private void NotifyUnreadState()
+    {
+        var hasUnread = Groups.Any(g => g.UnreadCount > 0);
+        if (hasUnread == _trayUnread) return;
+        _trayUnread = hasUnread;
+        UnreadStateChanged?.Invoke(hasUnread);
     }
 
     private void ApplyStatus(long messageId, string? status, List<ReceiptDto>? receipts = null)

@@ -29,6 +29,12 @@ if ((Test-Path $cfgSrc) -and -not (Test-Path $cfgDst)) {
     Copy-Item $cfgSrc $cfgDst
 }
 
+# Sparse-пакет контекстного меню Windows 11 (пункт «Отправить в LantoChat» в modern-меню).
+# Требует Windows SDK (makeappx, signtool); без него шаг пропускается.
+Write-Host "== ShellExt: sparse-пакет контекстного меню =="
+& (Join-Path $PSScriptRoot "build-shellmenu.ps1") -OutDir (Join-Path $dist "client")
+if ($LASTEXITCODE -ne 0) { throw "build-shellmenu failed" }
+
 Write-Host ("Готово: " + $dist)
 Get-ChildItem $dist -Directory | ForEach-Object {
     $size = (Get-ChildItem $_.FullName -Recurse -File | Measure-Object Length -Sum).Sum

@@ -1,0 +1,83 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Sparse-пакет (identity + контекстное меню) для Windows 11.
+  Пункт «Отправить в LantoChat» появляется в modern-контекстном меню Проводника,
+  потому что команда зарегистрирована через IExplorerCommand + package identity
+  (desktop4:FileExplorerContextMenus), а не классическим shell-ключом.
+  Сборка/подпись/установка — скриптом сборки (makeappx + signtool + Add-AppxPackage).
+  com:Class/@Id (CLSID) обязан совпадать с Guid класса SendToLantoChatCommand.
+-->
+<Package
+  xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
+  xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
+  xmlns:uap10="http://schemas.microsoft.com/appx/manifest/uap/windows10/10"
+  xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
+  xmlns:com="http://schemas.microsoft.com/appx/manifest/com/windows10"
+  xmlns:desktop4="http://schemas.microsoft.com/appx/manifest/desktop/windows10/4"
+  xmlns:desktop5="http://schemas.microsoft.com/appx/manifest/desktop/windows10/5"
+  IgnorableNamespaces="uap uap10 rescap com desktop4 desktop5">
+
+  <Identity
+    Name="LantoChatShellMenu"
+    Publisher="CN=LantoChat"
+    Version="1.0.0.0"
+    ProcessorArchitecture="neutral" />
+
+  <Properties>
+    <DisplayName>LantoChat Shell Menu</DisplayName>
+    <PublisherDisplayName>LantoChat</PublisherDisplayName>
+    <Logo>Assets\StoreLogo.png</Logo>
+    <!-- Внешний контент: файлы приложения остаются в каталоге установки клиента. -->
+    <uap10:AllowExternalContent>true</uap10:AllowExternalContent>
+  </Properties>
+
+  <Dependencies>
+    <TargetDeviceFamily Name="Windows.Desktop" MinVersion="10.0.19041.0" MaxVersionTested="10.0.26100.0" />
+  </Dependencies>
+
+  <Applications>
+    <Application
+      Id="LantoChatClient"
+      Executable="LantoChat.Client.exe"
+      EntryPoint="Windows.FullTrustApplication">
+      <uap:VisualElements
+        DisplayName="LantoChat"
+        Description="LantoChat messenger"
+        AppListEntry="none"
+        BackgroundColor="#FFFFFF"
+        Square150x150Logo="Assets\Logo.png"
+        Square44x44Logo="Assets\SmallLogo.png" />
+
+      <Extensions>
+        <!-- COM-сервер: comhost.dll → managed-класс SendToLantoChatCommand. -->
+        <com:Extension Category="windows.comServer">
+          <com:ComServer>
+            <com:SurrogateServer DisplayName="LantoChat Shell Menu">
+              <com:Class
+                Id="728E1810-8E08-48AF-A643-0819C61EF348"
+                Path="LantoChat.ShellExt.comhost.dll"
+                ThreadingModel="STA" />
+            </com:SurrogateServer>
+          </com:ComServer>
+        </com:Extension>
+
+        <!-- Пункт контекстного меню: произвольные файлы и папки. -->
+        <desktop4:Extension Category="windows.fileExplorerContextMenus">
+          <desktop4:FileExplorerContextMenus>
+            <desktop5:ItemType Type="*">
+              <desktop5:Verb Id="SendFileToLantoChat" Clsid="728E1810-8E08-48AF-A643-0819C61EF348" />
+            </desktop5:ItemType>
+            <desktop5:ItemType Type="Directory">
+              <desktop5:Verb Id="SendFolderToLantoChat" Clsid="728E1810-8E08-48AF-A643-0819C61EF348" />
+            </desktop5:ItemType>
+          </desktop4:FileExplorerContextMenus>
+        </desktop4:Extension>
+      </Extensions>
+    </Application>
+  </Applications>
+
+  <Capabilities>
+    <rescap:Capability Name="runFullTrust" />
+    <rescap:Capability Name="unvirtualizedResources" />
+  </Capabilities>
+</Package>

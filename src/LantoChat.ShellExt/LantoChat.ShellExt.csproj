@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <!-- comhost.dll загружается в x64-процесс Explorer (архитектура = целевой ОС). -->
+    <PlatformTarget>x64</PlatformTarget>
+    <!-- COM-активация через comhost.dll: sparse-пакет ссылается на него как inproc-сервер. -->
+    <EnableComHosting>true</EnableComHosting>
+    <RootNamespace>LantoChat.ShellExt</RootNamespace>
+    <AssemblyName>LantoChat.ShellExt</AssemblyName>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Манифест контекстного меню Windows 11 (сборка пакета выполняется скриптом). -->
+    <None Include="AppxManifest.xml" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+</Project>

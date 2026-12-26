@@ -9,11 +9,11 @@
 - **Файлы**: вложения через Ctrl+V, drag&drop, папки (ZIP), превью изображений, скачивание в `Downloads\LantoChat\`, чанковая загрузка с SHA-256 и Range-докачкой.
 - **Присутствие**: online/away/offline (heartbeat 15 с, away после 60 с без активности), счётчик «онлайн: N/M».
 - **Мультилогин**: несколько сессий пользователя, синхронизация прочтения/непрочитанного/состава групп между сессиями, просмотр и завершение сессий.
-- **Трей**: сворачивание в трей, Toast-уведомления (только в основной сессии — настройка), меню трея (открыть/настройки/обновления/язык/выход).
+- **Трей**: иконка приложения на панели задач и в трее; при наличии непрочитанных сообщений иконка в трее меняется (красный бейдж), сворачивание в трей, Toast-уведомления (только в основной сессии — настройка), меню трея (открыть/настройки/обновления/язык/выход).
 - **Очистка**: серверная автоочистка по расписанию + server-driven очистка клиентов с отчётами по машинам и локальным fallback-расписанием.
 - **Обновления**: публикация exe через админ-панель, скачивание с проверкой SHA-256, установка через `LantoChat.Updater.exe` с откатом `.bak`.
 - **Локализация**: ru/en, переключение без перезапуска (настройки, трей, контекстное меню Explorer).
-- **Контекстное меню Explorer**: «Отправить в LantoChat» для файлов и папок (HKCU, перезаписывается при смене языка).
+- **Контекстное меню Explorer**: «Отправить в LantoChat» для файлов и папок — в modern-меню Windows 11 (sparse-пакет `LantoChatShellMenu` + COM `IExplorerCommand`) и в классическом меню (HKCU, `LantoChatSend`). При отправке открывается диалог выбора получателя (чат) с поиском; подпись перезаписывается при смене языка. Пункт можно включить/выключить в настройках клиента, там же — очистка старых пунктов от предыдущих версий.
 
 ## Требования
 
@@ -67,9 +67,12 @@ powershell -ExecutionPolicy Bypass -File installer/install.ps1
 | `%LOCALAPPDATA%\Programs\LantoChat\server\` | сервер (LantoChat.Server.exe, config.yaml) |
 | `%LOCALAPPDATA%\LantoChat\updater\` | LantoChat.Updater.exe (путь, откуда его ищет клиент при обновлении) |
 | Рабочий стол + меню «Пуск» | ярлыки «LantoChat» и «LantoChat Server» |
-| `HKCU\Software\Classes\*\shell\LantoChatSend` и `directory\shell\LantoChatSend` | контекстное меню Explorer «Отправить в LantoChat» |
+| `HKCU\Software\Classes\*\shell\LantoChatSend` и `directory\shell\LantoChatSend` | контекстное меню Explorer «Отправить в LantoChat» (классическое меню) |
+| `LantoChatShellMenu` (sparse-пакет из `client\LantoChat.Shell.msix`) | пункт «Отправить в LantoChat» в modern-меню Windows 11; требует доверенного сертификата `LantoChat.Shell.cer` |
 
 Установка **не трогает** `%APPDATA%\LantoChat` (settings.json, auth.json) — переустановка сохраняет вход и настройки.
+
+Контекстное меню Windows 11: пакет собирается `installer/build-shellmenu.ps1` (вызывается из `package.ps1`; нужен Windows SDK — `makeappx.exe`, `signtool.exe`). Если самоподписанный сертификат пакета не доверен, `install.ps1` предупредит: в Windows 11 пункт останется только в «Показать дополнительные параметры», а классическое меню продолжит работать.
 
 Удаление:
 
@@ -109,6 +112,7 @@ powershell -ExecutionPolicy Bypass -File "$env:LOCALAPPDATA\Programs\LantoChat\u
 | `notifications_only_primary_session` | уведомления только в основной (самой ранней активной) сессии |
 | `client_cleanup_enabled` | разрешить локальную очистку при недоступности сервера (fallback) |
 | `client_cleanup_retention_days` | срок хранения для локального fallback-расписания |
+| `shell_menu_enabled` | пункт «Отправить в LantoChat» в контекстном меню Проводника (вкл/выкл) |
 
 ## Админ-панель
 
@@ -152,13 +156,14 @@ dotnet run --project tests/LantoChat.Client.Tests
 ```
 lanto-chat/
 ├── LantoChat.sln
-├── installer/               # package.ps1, install.ps1, uninstall.ps1
+├── installer/               # package.ps1, build-shellmenu.ps1, install.ps1, uninstall.ps1
 ├── tests/
 │   └── LantoChat.Client.Tests/   # интеграционные C#-тесты
 └── src/
     ├── LantoChat.Shared/    # общие DTO, константы протокола, ключи ошибок
     ├── LantoChat.Server/    # ASP.NET Core: REST API + WebSocket-хаб, SQLite, config.yaml
     ├── LantoChat.Client/    # WPF-клиент (окна, трей, очистка, обновления, локализация)
+    ├── LantoChat.ShellExt/  # COM IExplorerCommand: пункт modern-меню Windows 11 (comhost)
     └── LantoChat.Updater/   # helper установки обновлений
 ```
 

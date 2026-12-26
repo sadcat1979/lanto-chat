@@ -89,6 +89,46 @@ foreach ($cls in @("*\shell\LantoChatSend", "directory\shell\LantoChatSend")) {
 }
 Write-Host "  зарегистрировано: Software\Classes\*\shell\LantoChatSend и directory\shell\LantoChatSend"
 
+# Старые пункты от предыдущих версий (любые ключи LantoChat* в ветках меню, кроме канонического).
+foreach ($base in @("*\shell", "directory\shell", "*\shellex\ContextMenuHandlers", "directory\shellex\ContextMenuHandlers")) {
+    $path = "HKCU:\Software\Classes\" + $base
+    if (-not (Test-Path $path)) { continue }
+    foreach ($name in (Get-ChildItem $path -ErrorAction SilentlyContinue | Select-Object -ExpandProperty PSChildName)) {
+        if ($name -like "LantoChat*" -and $name -ne "LantoChatSend") {
+            Remove-Item -Recurse -Force (Join-Path $path $name) -ErrorAction SilentlyContinue
+            Write-Host ("  удалён старый пункт: " + $base + "\" + $name)
+        }
+    }
+}
+
+# Modern-меню Windows 11: sparse-пакет LantoChatShellMenu (IExplorerCommand).
+$shellPkg = Join-Path $clientDir "LantoChat.Shell.msix"
+if (Test-Path $shellPkg) {
+    Write-Host "== Пункт меню Windows 11 (sparse-пакет) =="
+    Get-AppxPackage -Name "LantoChatShellMenu" -ErrorAction SilentlyContinue | Remove-AppxPackage -ErrorAction SilentlyContinue
+    $installed = $false
+    try {
+        Add-AppxPackage -Path $shellPkg -ExternalLocation $clientDir
+        $installed = $true
+    } catch {
+        # Самоподписанный сертификат пакета должен быть доверенным: пробуем добавить в пользовательское хранилище.
+        $cer = Join-Path $clientDir "LantoChat.Shell.cer"
+        if (Test-Path $cer) {
+            try {
+                Import-Certificate -FilePath $cer -CertStoreLocation Cert:\CurrentUser\TrustedPeople | Out-Null
+                Add-AppxPackage -Path $shellPkg -ExternalLocation $clientDir
+                $installed = $true
+            } catch { }
+        }
+    }
+    if ($installed) {
+        Write-Host "  установлен LantoChatShellMenu (пункт виден в меню Windows 11)"
+    } else {
+        Write-Host "  ВНИМАНИЕ: пакет не установлен (сертификат не доверен). В Windows 11 пункт будет только в «Показать дополнительные параметры»."
+        Write-Host "  Чтобы включить modern-пункт, импортируйте LantoChat.Shell.cer в доверенные (от имени администратора) и переустановите."
+    }
+}
+
 Write-Host "== Удаление (uninstall.ps1) =="
 $uninstaller = Join-Path $programs "uninstall.ps1"
 Copy-Item -Path (Join-Path $PSScriptRoot "uninstall.ps1") -Destination $uninstaller -Force

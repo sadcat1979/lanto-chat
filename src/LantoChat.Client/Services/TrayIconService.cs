@@ -20,6 +20,9 @@ public sealed class TrayIconService : IDisposable
     private readonly ToolStripMenuItem _languageEnItem;
     private readonly ToolStripMenuItem _exitItem;
 
+    /// <summary>Сейчас нарисована ли иконка с бейджем непрочитанных.</summary>
+    private bool _hasUnread;
+
     /// <summary>Открыть главное окно (двойной клик по иконке или пункт «Открыть»).</summary>
     public event Action? OpenRequested;
 
@@ -59,7 +62,7 @@ public sealed class TrayIconService : IDisposable
 
         _icon = new NotifyIcon
         {
-            Icon = CreateTrayIcon(),
+            Icon = CreateTrayIcon(false),
             Visible = true,
             ContextMenuStrip = _menu
         };
@@ -95,8 +98,22 @@ public sealed class TrayIconService : IDisposable
         }
     }
 
-    /// <summary>Нарисовать простую иконку: синий круг с белой буквой L.</summary>
-    private static Icon CreateTrayIcon()
+    /// <summary>
+    /// Переключить иконку трее: с красным бейджем, если есть непрочитанные сообщения,
+    /// и обычную — когда всё прочитано. Вызывается из MainViewModel при смене счётчиков.
+    /// </summary>
+    public void SetUnread(bool hasUnread)
+    {
+        if (_hasUnread == hasUnread) return;
+        _hasUnread = hasUnread;
+        // Прежнюю иконку не диспозим сразу: Shell мог ещё держать её handle,
+        // немедленное освобождение приводило к сбою процесса. Освобождение
+        // выполняет финализатор Icon через GC.
+        _icon.Icon = CreateTrayIcon(hasUnread);
+    }
+
+    /// <summary>Нарисовать иконку: синий круг с белой буквой L; при hasUnread — красный бейдж.</summary>
+    private static Icon CreateTrayIcon(bool hasUnread)
     {
         using var bitmap = new Bitmap(32, 32);
         using (var g = Graphics.FromImage(bitmap))
@@ -109,6 +126,15 @@ public sealed class TrayIconService : IDisposable
             using var white = new SolidBrush(Color.White);
             using var format = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center };
             g.DrawString("L", font, white, new RectangleF(0, 0, 32, 32), format);
+
+            if (hasUnread)
+            {
+                // Красный бейдж непрочитанных в правом верхнем углу с белой обводкой.
+                using var badge = new SolidBrush(Color.FromArgb(239, 68, 68));
+                using var border = new Pen(Color.White, 2);
+                g.FillEllipse(badge, 18, 2, 13, 13);
+                g.DrawEllipse(border, 18, 2, 13, 13);
+            }
         }
         var handle = bitmap.GetHicon();
         using var temp = Icon.FromHandle(handle);

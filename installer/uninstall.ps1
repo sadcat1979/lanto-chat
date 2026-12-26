@@ -39,6 +39,21 @@ foreach ($cls in @("*\shell\LantoChatSend", "directory\shell\LantoChatSend")) {
         Write-Host ("  удалён " + $path)
     }
 }
+# Старые пункты от предыдущих версий.
+foreach ($base in @("*\shell", "directory\shell", "*\shellex\ContextMenuHandlers", "directory\shellex\ContextMenuHandlers")) {
+    $path = "HKCU:\Software\Classes\" + $base
+    if (-not (Test-Path $path)) { continue }
+    foreach ($name in (Get-ChildItem $path -ErrorAction SilentlyContinue | Select-Object -ExpandProperty PSChildName)) {
+        if ($name -like "LantoChat*") {
+            Remove-Item -Recurse -Force (Join-Path $path $name) -ErrorAction SilentlyContinue
+            Write-Host ("  удалён старый пункт: " + $base + "\" + $name)
+        }
+    }
+}
+
+Write-Host "== Пункт меню Windows 11 (sparse-пакет) =="
+Get-AppxPackage -Name "LantoChatShellMenu" -ErrorAction SilentlyContinue | Remove-AppxPackage -ErrorAction SilentlyContinue
+Write-Host "  LantoChatShellMenu удалён (если был установлен)"
 
 Write-Host "== Папка установки =="
 if (Test-Path $programs) {

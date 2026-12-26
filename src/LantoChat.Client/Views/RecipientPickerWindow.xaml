@@ -1,0 +1,58 @@
+<Window x:Class="LantoChat.Client.Views.RecipientPickerWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:services="clr-namespace:LantoChat.Client.Services"
+        Title="{Binding [send.pick.title], Source={x:Static services:LocalizationService.Instance}}"
+        Icon="/Assets/app.ico"
+        Width="420" SizeToContent="Height" MaxHeight="600"
+        ResizeMode="NoResize"
+        WindowStartupLocation="CenterOwner"
+        ShowInTaskbar="False"
+        Background="#FFFFFF"
+        AutomationProperties.AutomationId="RecipientPickerWindow">
+    <StackPanel Margin="18,16,18,16">
+
+        <!-- Какие файлы/папки отправляем -->
+        <TextBlock Text="{Binding [send.pick.files], Source={x:Static services:LocalizationService.Instance}}"
+                   FontWeight="SemiBold" Margin="0,0,0,4" />
+        <Border Background="#F3F4F6" CornerRadius="4" Padding="8,6" Margin="0,0,0,14">
+            <TextBlock x:Name="FilesText"
+                       AutomationProperties.AutomationId="RecipientPickerFiles"
+                       Foreground="#374151" TextWrapping="Wrap" MaxHeight="76" />
+        </Border>
+
+        <!-- Кому отправляем -->
+        <TextBlock Text="{Binding [send.pick.to], Source={x:Static services:LocalizationService.Instance}}"
+                   FontWeight="SemiBold" Margin="0,0,0,6" />
+        <TextBox x:Name="SearchBox"
+                 AutomationProperties.AutomationId="RecipientPickerSearch"
+                 ToolTip="{Binding [send.pick.search], Source={x:Static services:LocalizationService.Instance}}"
+                 Padding="6,4" Margin="0,0,0,8"
+                 TextChanged="OnSearchChanged" />
+        <Border BorderBrush="#E5E7EB" BorderThickness="1" CornerRadius="4">
+            <ListBox x:Name="GroupsList"
+                     AutomationProperties.AutomationId="RecipientPickerList"
+                     DisplayMemberPath="DisplayName"
+                     BorderThickness="0"
+                     MinHeight="160" MaxHeight="260"
+                     SelectionChanged="OnSelectionChanged"
+                     MouseDoubleClick="OnListDoubleClick" />
+        </Border>
+        <TextBlock x:Name="EmptyText"
+                   AutomationProperties.AutomationId="RecipientPickerEmpty"
+                   Text="{Binding [send.pick.empty], Source={x:Static services:LocalizationService.Instance}}"
+                   Foreground="#64748B" HorizontalAlignment="Center" Margin="0,8,0,0"
+                   Visibility="Collapsed" />
+
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,14,0,0">
+            <Button x:Name="CancelButton"
+                    AutomationProperties.AutomationId="RecipientPickerCancel"
+                    Content="{Binding [common.cancel], Source={x:Static services:LocalizationService.Instance}}"
+                    Padding="16,4" IsCancel="True" Margin="0,0,8,0" />
+            <Button x:Name="SendButton"
+                    AutomationProperties.AutomationId="RecipientPickerSend"
+                    Content="{Binding [send.pick.send], Source={x:Static services:LocalizationService.Instance}}"
+                    Padding="16,4" IsDefault="True" Click="OnSendClick" />
+        </StackPanel>
+    </StackPanel>
+</Window>

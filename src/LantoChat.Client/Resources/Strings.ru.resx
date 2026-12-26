@@ -524,6 +524,36 @@
   <data name="shell.send_to" xml:space="preserve">
     <value>Отправить в LantoChat</value>
   </data>
+  <data name="send.pick.title" xml:space="preserve">
+    <value>Отправить в LantoChat</value>
+  </data>
+  <data name="send.pick.files" xml:space="preserve">
+    <value>Файлы для отправки:</value>
+  </data>
+  <data name="send.pick.to" xml:space="preserve">
+    <value>Кому отправить:</value>
+  </data>
+  <data name="send.pick.search" xml:space="preserve">
+    <value>Поиск чата</value>
+  </data>
+  <data name="send.pick.empty" xml:space="preserve">
+    <value>Чаты не найдены</value>
+  </data>
+  <data name="send.pick.send" xml:space="preserve">
+    <value>Отправить</value>
+  </data>
+  <data name="settings.shell_menu" xml:space="preserve">
+    <value>Пункт «Отправить в LantoChat» в контекстном меню Проводника</value>
+  </data>
+  <data name="settings.shell_cleanup" xml:space="preserve">
+    <value>Очистить старые пункты меню</value>
+  </data>
+  <data name="settings.shell_cleanup_done" xml:space="preserve">
+    <value>Удалено старых пунктов меню: {0}</value>
+  </data>
+  <data name="settings.shell_cleanup_none" xml:space="preserve">
+    <value>Старых пунктов меню не найдено</value>
+  </data>
   <data name="tray.settings" xml:space="preserve">
     <value>Настройки</value>
   </data>

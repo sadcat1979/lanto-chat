@@ -5,6 +5,8 @@
         xmlns:controls="clr-namespace:LantoChat.Client.Controls"
         xmlns:helpers="clr-namespace:LantoChat.Client.Helpers"
         xmlns:vm="clr-namespace:LantoChat.Client.ViewModels"
+        AutomationProperties.AutomationId="MainWindow"
+        Icon="Assets/app.ico"
         Title="{Binding Title}"
         Height="720" Width="1040" MinHeight="480" MinWidth="760"
         Background="#FFFFFF"
