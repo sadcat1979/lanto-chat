@@ -25,6 +25,9 @@ public sealed partial class MessageItemViewModel : ObservableObject
     private ImageSource? _preview;
     private bool _isDownloading;
 
+    /// <summary>Статусы получателей сообщения (userId → sent/delivered/read) для расшифровки ✓/✓✓.</summary>
+    private List<ReceiptDto> _receipts = new();
+
     public MessageItemViewModel(MessageDto dto, long currentUserId, bool pending = false)
     {
         _currentUserId = currentUserId;
@@ -99,6 +102,22 @@ public sealed partial class MessageItemViewModel : ObservableObject
     /// <summary>Статус «прочитано» (для подсветки ✓✓ синим).</summary>
     public bool IsRead => Status == "read";
 
+    /// <summary>
+    /// Расшифровка статуса для тултипа: «Доставлено 3/3, прочитано 2/3»
+    /// (считаются только получатели — участники чата, кроме отправителя).
+    /// </summary>
+    public string StatusTooltip
+    {
+        get
+        {
+            var others = _receipts.Where(r => r.UserId != _currentUserId).ToList();
+            if (others.Count == 0) return Loc["status.sent_only"];
+            var delivered = others.Count(r => r.Status is "delivered" or "read");
+            var read = others.Count(r => r.Status == "read");
+            return Loc.Format("status.tooltip", delivered, others.Count, read, others.Count);
+        }
+    }
+
     /// <summary>Показывать ли статус (только свои обычные сообщения).</summary>
     public bool HasStatus => IsOwn && !IsSystem && !IsPending && !IsFailed && !string.IsNullOrEmpty(StatusGlyph);
 
@@ -169,6 +188,7 @@ public sealed partial class MessageItemViewModel : ObservableObject
 
         Time = FormatTime(dto.CreatedAt);
         Status = dto.Status;
+        _receipts = dto.Receipts ?? new List<ReceiptDto>();
 
         if (dto.Id > 0)
         {
@@ -213,10 +233,21 @@ public sealed partial class MessageItemViewModel : ObservableObject
         OnPropertyChanged(nameof(HasReactions));
     }
 
-    /// <summary>Обновить статус сообщения (message_status_changed).</summary>
+    /// <summary>Обновить статус сообщения (message_status_changed) без списка статусов получателей.</summary>
     public void ApplyStatus(string? status)
     {
         Status = status;
+        RaiseStatusChanged();
+    }
+
+    /// <summary>
+    /// Обновить статус и полный список статусов получателей из message_status_changed
+    /// (для тултипа «доставлено N/M, прочитано K/M»).
+    /// </summary>
+    public void ApplyStatus(string? status, IEnumerable<ReceiptDto>? receipts)
+    {
+        Status = status;
+        if (receipts is not null) _receipts = receipts.ToList();
         RaiseStatusChanged();
     }
 
@@ -240,6 +271,7 @@ public sealed partial class MessageItemViewModel : ObservableObject
         }
         OnPropertyChanged(nameof(PendingText));
         OnPropertyChanged(nameof(AttachmentSizeText));
+        OnPropertyChanged(nameof(StatusTooltip));
         foreach (var pill in Reactions) pill.RefreshLocalization();
     }
 
@@ -324,6 +356,7 @@ public sealed partial class MessageItemViewModel : ObservableObject
         OnPropertyChanged(nameof(HasStatus));
         OnPropertyChanged(nameof(PendingText));
         OnPropertyChanged(nameof(HasPendingText));
+        OnPropertyChanged(nameof(StatusTooltip));
     }
 
     private void RaiseAttachmentChanged()

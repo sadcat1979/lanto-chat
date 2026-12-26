@@ -249,6 +249,7 @@
                                             <TextBlock Text="{Binding PendingText}" FontSize="10" Foreground="#6B7280"
                                                        Visibility="{Binding HasPendingText, Converter={StaticResource BoolToVis}}" />
                                             <TextBlock Text="{Binding StatusGlyph}" FontSize="11" Margin="4,0,0,0"
+                                                       ToolTip="{Binding StatusTooltip}"
                                                        Visibility="{Binding HasStatus, Converter={StaticResource BoolToVis}}">
                                                 <TextBlock.Style>
                                                     <Style TargetType="TextBlock">

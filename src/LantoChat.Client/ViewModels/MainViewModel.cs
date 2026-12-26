@@ -614,7 +614,11 @@ public sealed partial class MainViewModel : ObservableObject
                     {
                         var mid = midEl.GetInt64();
                         var status = stEl.GetString();
-                        Post(() => ApplyStatus(mid, status));
+                        // Полный список статусов получателей — для тултипа «доставлено N/M, прочитано K/M».
+                        List<ReceiptDto>? receipts = null;
+                        if (root.TryGetProperty("receipts", out var rcEl) && rcEl.ValueKind == JsonValueKind.Array)
+                            receipts = rcEl.Deserialize<List<ReceiptDto>>(JsonDefaults.Options);
+                        Post(() => ApplyStatus(mid, status, receipts));
                     }
                     break;
 
@@ -723,10 +727,10 @@ public sealed partial class MainViewModel : ObservableObject
         if (group is not null) group.UnreadCount = count;
     }
 
-    private void ApplyStatus(long messageId, string? status)
+    private void ApplyStatus(long messageId, string? status, List<ReceiptDto>? receipts = null)
     {
         var message = Messages.FirstOrDefault(m => m.Id == messageId);
-        message?.ApplyStatus(status);
+        message?.ApplyStatus(status, receipts);
     }
 
     /// <summary>Обновить присутствие участника в шапке по событию presence_changed.</summary>

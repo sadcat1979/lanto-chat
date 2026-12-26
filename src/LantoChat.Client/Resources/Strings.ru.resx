@@ -395,4 +395,10 @@
   <data name="presence.last_seen" xml:space="preserve">
     <value>был(а) в {0}</value>
   </data>
+  <data name="status.tooltip" xml:space="preserve">
+    <value>Доставлено {0}/{1}, прочитано {2}/{3}</value>
+  </data>
+  <data name="status.sent_only" xml:space="preserve">
+    <value>Отправлено</value>
+  </data>
 </root>

@@ -1,6 +1,7 @@
 using System.IO;
 using System.Text.Json;
 using LantoChat.Client.Services;
+using LantoChat.Client.ViewModels;
 using LantoChat.Shared;
 
 // Интеграционная проверка клиентского сетевого слоя против запущенного сервера LantoChat:
@@ -171,6 +172,17 @@ Check("11. upload folder as zip", folderMsg.Attachment?.FileName == "mydir.zip" 
     folderMsg.Attachment?.FileName ?? "none");
 
 try { Directory.Delete(tmpDir, recursive: true); } catch { }
+
+// 12. Расшифровка статуса ✓/✓✓ (тултип «доставлено N/M, прочитано K/M») и тултип участника
+if (last is not null)
+{
+    var vm = new MessageItemViewModel(last, regA.User.Id);
+    var tip = vm.StatusTooltip;
+    Check("12. status tooltip counts delivered/read", tip.Contains("1/1") && tip.Split("1/1").Length == 3, tip);
+    Check("12. own read message shows double check", vm.StatusGlyph == "✓✓" && vm.IsRead, vm.StatusGlyph);
+}
+var memberVm = new MemberItemViewModel(regU.User);
+Check("12. member presence tooltip contains name", memberVm.Tooltip.Contains(memberVm.DisplayName), memberVm.Tooltip);
 
 await wsA.StopAsync();
 await wsU.StopAsync();

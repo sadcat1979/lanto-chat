@@ -395,4 +395,10 @@
   <data name="presence.last_seen" xml:space="preserve">
     <value>last seen at {0}</value>
   </data>
+  <data name="status.tooltip" xml:space="preserve">
+    <value>Delivered {0}/{1}, read {2}/{3}</value>
+  </data>
+  <data name="status.sent_only" xml:space="preserve">
+    <value>Sent</value>
+  </data>
 </root>
