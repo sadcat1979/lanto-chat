@@ -72,6 +72,25 @@ public sealed class MessageDto
     public string CreatedAt { get; set; } = "";
     public List<ReceiptDto>? Receipts { get; set; }
     public List<ReactionDto>? Reactions { get; set; }
+    /// <summary>Клиентский идентификатор оптимистичного сообщения (возвращается отправителю в message_new).</summary>
+    public string? ClientMessageId { get; set; }
+}
+
+/// <summary>Ответ истории сообщений группы (пагинация по beforeId).</summary>
+public sealed class HistoryResponse
+{
+    /// <summary>Сообщения в хронологическом порядке (от старых к новым).</summary>
+    public List<MessageDto> Messages { get; set; } = new();
+    /// <summary>Есть ли более старые сообщения (для следующей страницы).</summary>
+    public bool HasMore { get; set; }
+}
+
+/// <summary>WS-сообщение клиента message_send: отправить текст в группу.</summary>
+public sealed class MessageSendRequest
+{
+    public long GroupId { get; set; }
+    public string? Text { get; set; }
+    public string? ClientMessageId { get; set; }
 }
 
 /// <summary>Клиентская сессия (подключённая копия клиента).</summary>

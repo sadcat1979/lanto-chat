@@ -1,4 +1,5 @@
 using LantoChat.Server.Storage;
+using LantoChat.Server.WebSockets;
 using LantoChat.Shared;
 
 namespace LantoChat.Server.Services;
@@ -15,13 +16,26 @@ public sealed class GroupService
 
     private readonly GroupRepository _groups;
     private readonly UserRepository _users;
+    private readonly MessageService _messages;
+    private readonly ConnectionManager _connections;
     private readonly ILogger<GroupService> _logger;
 
-    public GroupService(GroupRepository groups, UserRepository users, ILogger<GroupService> logger)
+    public GroupService(GroupRepository groups, UserRepository users, MessageService messages, ConnectionManager connections, ILogger<GroupService> logger)
     {
         _groups = groups;
         _users = users;
+        _messages = messages;
+        _connections = connections;
         _logger = logger;
+    }
+
+    /// <summary>Создать системное сообщение группы и разослать его участникам как message_new.</summary>
+    private async Task NotifySystemEventAsync(long groupId, long? userId, string systemEvent, CancellationToken ct)
+    {
+        var message = await _messages.CreateSystemMessageAsync(groupId, userId, systemEvent, ct).ConfigureAwait(false);
+        if (message is null) return;
+        var payload = JsonDefaults.Serialize(new { type = WsMessageTypes.MessageNew, message });
+        await _connections.BroadcastToGroupAsync(groupId, payload, ct).ConfigureAwait(false);
     }
 
     /// <summary>Создать системную группу, если её ещё нет. Возвращает её идентификатор.</summary>
@@ -63,6 +77,9 @@ public sealed class GroupService
         var id = await _groups.CreateAsync(name, null, isSystem: false, creatorId, now, ct);
         await _groups.AddMemberAsync(id, creatorId, now, ct);
 
+        // Системное событие о создании группы (видно создателю сразу).
+        await NotifySystemEventAsync(id, creatorId, SystemEvents.GroupCreated, ct);
+
         var row = await _groups.GetByIdAsync(id, ct);
         return (DtoMapper.ToDto(row!, memberCount: 1), null);
     }
@@ -71,7 +88,8 @@ public sealed class GroupService
     public async Task<string?> JoinAsync(long groupId, long userId, CancellationToken ct = default)
     {
         if (await _groups.GetByIdAsync(groupId, ct) is null) return ErrorKeys.GroupNotFound;
-        await _groups.AddMemberAsync(groupId, userId, TimeUtil.NowIso(), ct);
+        var added = await _groups.AddMemberAsync(groupId, userId, TimeUtil.NowIso(), ct);
+        if (added) await NotifySystemEventAsync(groupId, userId, SystemEvents.UserJoined, ct);
         return null;
     }
 
@@ -84,6 +102,7 @@ public sealed class GroupService
         if (!await _groups.IsMemberAsync(groupId, userId, ct)) return ErrorKeys.NotGroupMember;
 
         await _groups.RemoveMemberAsync(groupId, userId, ct);
+        await NotifySystemEventAsync(groupId, userId, SystemEvents.UserLeft, ct);
         return null;
     }
 
@@ -134,7 +153,8 @@ public sealed class GroupService
     {
         if (await _groups.GetByIdAsync(groupId, ct) is null) return ErrorKeys.GroupNotFound;
         if (await _users.GetByIdAsync(userId, ct) is null) return ErrorKeys.UserNotFound;
-        await _groups.AddMemberAsync(groupId, userId, TimeUtil.NowIso(), ct);
+        var added = await _groups.AddMemberAsync(groupId, userId, TimeUtil.NowIso(), ct);
+        if (added) await NotifySystemEventAsync(groupId, userId, SystemEvents.MemberAdded, ct);
         return null;
     }
 
@@ -147,6 +167,7 @@ public sealed class GroupService
         if (!await _groups.IsMemberAsync(groupId, userId, ct)) return ErrorKeys.NotGroupMember;
 
         await _groups.RemoveMemberAsync(groupId, userId, ct);
+        await NotifySystemEventAsync(groupId, userId, SystemEvents.MemberRemoved, ct);
         return null;
     }
 }

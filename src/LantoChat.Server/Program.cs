@@ -7,6 +7,7 @@ using LantoChat.Server.Models;
 using LantoChat.Server.Security;
 using LantoChat.Server.Services;
 using LantoChat.Server.Storage;
+using LantoChat.Server.WebSockets;
 using LantoChat.Shared;
 using Microsoft.AspNetCore.Authentication;
 using Serilog;
@@ -83,9 +84,13 @@ try
     // Репозитории и сервисы.
     builder.Services.AddSingleton<UserRepository>();
     builder.Services.AddSingleton<GroupRepository>();
+    builder.Services.AddSingleton<MessageRepository>();
     builder.Services.AddSingleton<PasswordHasher>();
     builder.Services.AddSingleton<TokenService>();
     builder.Services.AddSingleton<AuthService>();
+    builder.Services.AddSingleton<MessageService>();
+    builder.Services.AddSingleton<ConnectionManager>();
+    builder.Services.AddSingleton<ChatWebSocketHandler>();
     builder.Services.AddSingleton<GroupService>();
 
     // Контроллеры REST API с едиными JSON-настройками.
@@ -118,8 +123,15 @@ try
 
     // Конвейер обработки запросов.
     app.UseMiddleware<ExceptionHandlingMiddleware>();
+    app.UseWebSockets(new WebSocketOptions { KeepAliveInterval = TimeSpan.FromSeconds(30) });
     app.UseAuthentication();
     app.UseAuthorization();
+
+    // WebSocket-хаб чата: /ws?token=<токен>.
+    app.Map(Protocol.WebSocketPath, wsApp =>
+    {
+        wsApp.Run(ctx => ctx.RequestServices.GetRequiredService<ChatWebSocketHandler>().HandleAsync(ctx));
+    });
 
     // Health-check — используется клиентом и инсталлятором для проверки доступности сервера.
     app.MapGet("/api/health", () => Results.Ok(new

@@ -55,6 +55,16 @@ public static class WsMessageTypes
     public const string Error = "error";
 }
 
+/// <summary>Ключи системных событий групп (поле systemEvent сообщения kind = "system").</summary>
+public static class SystemEvents
+{
+    public const string GroupCreated = "group_created";
+    public const string UserJoined = "user_joined";
+    public const string UserLeft = "user_left";
+    public const string MemberAdded = "member_added";
+    public const string MemberRemoved = "member_removed";
+}
+
 /// <summary>Ключи ошибок API. Сервер возвращает ключ, клиент локализует его у себя.</summary>
 public static class ErrorKeys
 {
