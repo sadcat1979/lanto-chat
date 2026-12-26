@@ -86,10 +86,12 @@ try
     builder.Services.AddSingleton<GroupRepository>();
     builder.Services.AddSingleton<MessageRepository>();
     builder.Services.AddSingleton<ReceiptRepository>();
+    builder.Services.AddSingleton<ReactionRepository>();
     builder.Services.AddSingleton<PasswordHasher>();
     builder.Services.AddSingleton<TokenService>();
     builder.Services.AddSingleton<AuthService>();
     builder.Services.AddSingleton<ReceiptService>();
+    builder.Services.AddSingleton<ReactionService>();
     builder.Services.AddSingleton<MessageService>();
     builder.Services.AddSingleton<ConnectionManager>();
     builder.Services.AddSingleton<ChatWebSocketHandler>();

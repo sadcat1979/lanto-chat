@@ -86,6 +86,21 @@ public sealed class AckRequest
     public string? Status { get; set; }
 }
 
+/// <summary>WS-сообщение клиента reaction_toggle: поставить/снять/заменить реакцию.</summary>
+public sealed class ReactionToggleRequest
+{
+    public long MessageId { get; set; }
+    public string Emoji { get; set; } = "";
+}
+
+/// <summary>Реакция в рассылке reaction_changed: эмодзи, количество и кто поставил.</summary>
+public sealed class ReactionGroupDto
+{
+    public string Emoji { get; set; } = "";
+    public int Count { get; set; }
+    public List<long> UserIds { get; set; } = new();
+}
+
 /// <summary>Ответ истории сообщений группы (пагинация по beforeId).</summary>
 public sealed class HistoryResponse
 {

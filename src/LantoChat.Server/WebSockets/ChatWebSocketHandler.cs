@@ -21,14 +21,16 @@ public sealed class ChatWebSocketHandler
     private readonly TokenService _tokens;
     private readonly MessageService _messages;
     private readonly ReceiptService _receipts;
+    private readonly ReactionService _reactions;
     private readonly ILogger<ChatWebSocketHandler> _logger;
 
-    public ChatWebSocketHandler(ConnectionManager connections, TokenService tokens, MessageService messages, ReceiptService receipts, ILogger<ChatWebSocketHandler> logger)
+    public ChatWebSocketHandler(ConnectionManager connections, TokenService tokens, MessageService messages, ReceiptService receipts, ReactionService reactions, ILogger<ChatWebSocketHandler> logger)
     {
         _connections = connections;
         _tokens = tokens;
         _messages = messages;
         _receipts = receipts;
+        _reactions = reactions;
         _logger = logger;
     }
 
@@ -155,7 +157,11 @@ public sealed class ChatWebSocketHandler
                 await HandleAckAsync(connection, json, ct).ConfigureAwait(false);
                 break;
 
-            // heartbeat, reaction_toggle, cleanup_report обрабатываются на этапах 5, 6 и 11.
+            case WsMessageTypes.ReactionToggle:
+                await HandleReactionToggleAsync(connection, json, ct).ConfigureAwait(false);
+                break;
+
+            // heartbeat, cleanup_report обрабатываются на этапах 6 и 11.
             default:
                 _logger.LogDebug("Неизвестный тип WS-сообщения {Type} от {Username}", type, connection.Username);
                 break;
@@ -212,6 +218,32 @@ public sealed class ChatWebSocketHandler
             groupId = result.GroupId,
             receipts = result.Receipts.Select(r => new { userId = r.UserId, status = r.Status, updatedAt = r.UpdatedAt }).ToList(),
             status = result.Aggregate
+        });
+        await _connections.BroadcastToGroupAsync(result.GroupId, payload, ct).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Обработка reaction_toggle: переключить реакцию и разослать reaction_changed участникам группы
+    /// (список реакций с userIds — клиент сам вычисляет, какие реакции его).
+    /// </summary>
+    private async Task HandleReactionToggleAsync(ClientConnection connection, string json, CancellationToken ct)
+    {
+        var request = JsonDefaults.Deserialize<ReactionToggleRequest>(json);
+        if (request is null) return;
+
+        var result = await _reactions.ToggleAsync(connection.UserId, request.MessageId, request.Emoji, ct).ConfigureAwait(false);
+        if (result.Error is not null)
+        {
+            await SendErrorAsync(connection, result.Error).ConfigureAwait(false);
+            return;
+        }
+
+        var payload = JsonDefaults.Serialize(new
+        {
+            type = WsMessageTypes.ReactionChanged,
+            messageId = request.MessageId,
+            groupId = result.GroupId,
+            reactions = result.Reactions
         });
         await _connections.BroadcastToGroupAsync(result.GroupId, payload, ct).ConfigureAwait(false);
     }

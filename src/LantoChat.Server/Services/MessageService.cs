@@ -16,13 +16,15 @@ public sealed class MessageService
     private readonly GroupRepository _groups;
     private readonly UserRepository _users;
     private readonly ReceiptService _receipts;
+    private readonly ReactionService _reactions;
 
-    public MessageService(MessageRepository messages, GroupRepository groups, UserRepository users, ReceiptService receipts)
+    public MessageService(MessageRepository messages, GroupRepository groups, UserRepository users, ReceiptService receipts, ReactionService reactions)
     {
         _messages = messages;
         _groups = groups;
         _users = users;
         _receipts = receipts;
+        _reactions = reactions;
     }
 
     /// <summary>Отправить текстовое сообщение в группу.</summary>
@@ -47,7 +49,7 @@ public sealed class MessageService
         var memberIds = await _groups.GetMemberIdsAsync(groupId, ct).ConfigureAwait(false);
         await _receipts.CreateForMessageAsync(id, userId, memberIds, ct).ConfigureAwait(false);
 
-        var dto = await BuildDtoAsync(id, ct).ConfigureAwait(false);
+        var dto = await BuildDtoAsync(id, userId, ct).ConfigureAwait(false);
         if (dto is not null) dto.ClientMessageId = clientMessageId;
         return (dto, null);
     }
@@ -63,14 +65,14 @@ public sealed class MessageService
             SystemEvent = systemEvent,
             CreatedAt = TimeUtil.NowIso()
         }, ct).ConfigureAwait(false);
-        return await BuildDtoAsync(id, ct).ConfigureAwait(false);
+        return await BuildDtoAsync(id, null, ct).ConfigureAwait(false);
     }
 
-    /// <summary>Построить DTO сообщения по его идентификатору.</summary>
-    public async Task<MessageDto?> BuildDtoAsync(long messageId, CancellationToken ct = default)
+    /// <summary>Построить DTO сообщения по его идентификатору (viewerId нужен для поля Mine у реакций).</summary>
+    public async Task<MessageDto?> BuildDtoAsync(long messageId, long? viewerId = null, CancellationToken ct = default)
     {
         var row = await _messages.GetByIdAsync(messageId, ct).ConfigureAwait(false);
-        return row is null ? null : await ToDtoAsync(row, ct).ConfigureAwait(false);
+        return row is null ? null : await ToDtoAsync(row, viewerId, ct).ConfigureAwait(false);
     }
 
     /// <summary>История сообщений группы с пагинацией по beforeId.</summary>
@@ -90,13 +92,13 @@ public sealed class MessageService
 
         var list = new List<MessageDto>(rows.Count);
         foreach (var row in rows)
-            list.Add(await ToDtoAsync(row, ct).ConfigureAwait(false));
+            list.Add(await ToDtoAsync(row, userId, ct).ConfigureAwait(false));
 
         return (new HistoryResponse { Messages = list, HasMore = hasMore }, null);
     }
 
-    /// <summary>Преобразовать строку БД в MessageDto (автор, вложения, статусы, реакции — по мере готовности этапов).</summary>
-    private async Task<MessageDto> ToDtoAsync(MessageRow row, CancellationToken ct)
+    /// <summary>Преобразовать строку БД в MessageDto (автор, статусы, реакции).</summary>
+    private async Task<MessageDto> ToDtoAsync(MessageRow row, long? viewerId, CancellationToken ct)
     {
         var dto = new MessageDto
         {
@@ -117,12 +119,13 @@ public sealed class MessageService
             dto.UserName = user?.DisplayName ?? user?.Username;
         }
 
-        // Статусы доставки/прочтения (у системных событий их нет).
+        // Статусы доставки/прочтения и реакции (у системных событий их нет).
         if (row.Kind != "system")
         {
             var (receipts, status) = await _receipts.GetForDtoAsync(row.Id, row.UserId, ct).ConfigureAwait(false);
             dto.Receipts = receipts;
             dto.Status = status;
+            dto.Reactions = await _reactions.GetForDtoAsync(row.Id, viewerId, ct).ConfigureAwait(false);
         }
         return dto;
     }
