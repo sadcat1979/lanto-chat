@@ -22,6 +22,9 @@ public sealed partial class MainViewModel : ObservableObject
     private readonly AttachmentService _attachments;
     private readonly SynchronizationContext? _ui;
 
+    /// <summary>Обработчик событий синхронизации состояния между сессиями пользователя.</summary>
+    private readonly SessionSyncHandler _sessionSync = new();
+
     private static LocalizationService Loc => LocalizationService.Instance;
 
     /// <summary>Является ли текущее подключение основной сессией пользователя (самая ранняя активная).</summary>
@@ -43,6 +46,35 @@ public sealed partial class MainViewModel : ObservableObject
         _ws.MessageReceived += OnWsMessage;
         _ws.SessionTerminated += OnSessionTerminated;
         Loc.LanguageChanged += OnLanguageChanged;
+
+        // Синхронизация состояния между сессиями пользователя.
+        _sessionSync.UnreadChanged += (groupId, count) => Post(() => SetUnread(groupId, count));
+        _sessionSync.MessageReadSynced += OnMessageReadSynced;
+        _sessionSync.GroupMembershipChanged += OnGroupMembershipChanged;
+        _sessionSync.SessionsChanged += () => _ = RefreshPrimarySessionAsync();
+    }
+
+    /// <summary>
+    /// Событие message_read_sync: сообщение прочитано в другой сессии пользователя.
+    /// Снимаем бейдж непрочитанного у группы (точное значение придёт в unread_changed)
+    /// и обновляем список чатов, чтобы счётчики совпали на всех машинах.
+    /// </summary>
+    private void OnMessageReadSynced(long groupId, long messageId, long userId)
+    {
+        Post(() =>
+        {
+            SetUnread(groupId, 0);
+            _ = LoadGroupsAsync();
+        });
+    }
+
+    /// <summary>Событие group_membership_changed: обновляем список чатов и шапку выбранного чата.</summary>
+    private void OnGroupMembershipChanged(long? groupId)
+    {
+        _ = LoadGroupsAsync();
+        var selected = SelectedGroup;
+        if (selected is not null && (groupId is null || groupId == selected.Id))
+            _ = LoadMembersAsync(selected.Id);
     }
 
     /// <summary>Чаты пользователя (системный — первым, как их отдаёт сервер).</summary>
@@ -561,6 +593,10 @@ public sealed partial class MainViewModel : ObservableObject
     {
         try
         {
+            // События синхронизации сессий (unread_changed, message_read_sync, group_membership_changed,
+            // session_connected, session_disconnected) обрабатывает SessionSyncHandler.
+            if (_sessionSync.TryHandle(type, root)) return;
+
             switch (type)
             {
                 case WsMessageTypes.MessageNew:
@@ -569,27 +605,6 @@ public sealed partial class MainViewModel : ObservableObject
                         var dto = messageEl.Deserialize<MessageDto>(JsonDefaults.Options);
                         if (dto is not null) Post(() => HandleMessageNew(dto));
                     }
-                    break;
-
-                case WsMessageTypes.UnreadChanged:
-                    if (root.TryGetProperty("groupId", out var gidEl) && root.TryGetProperty("unreadCount", out var countEl))
-                    {
-                        var gid = gidEl.GetInt64();
-                        var count = countEl.GetInt32();
-                        Post(() => SetUnread(gid, count));
-                    }
-                    break;
-
-                case WsMessageTypes.GroupMembershipChanged:
-                    _ = LoadGroupsAsync();
-                    // Состав участников выбранного чата мог измениться — обновляем шапку.
-                    if (SelectedGroup is not null) _ = LoadMembersAsync(SelectedGroup.Id);
-                    break;
-
-                case WsMessageTypes.SessionConnected:
-                case WsMessageTypes.SessionDisconnected:
-                    // Состав активных сессий изменился — основная сессия могла смениться.
-                    _ = RefreshPrimarySessionAsync();
                     break;
 
                 case WsMessageTypes.PresenceChanged:
