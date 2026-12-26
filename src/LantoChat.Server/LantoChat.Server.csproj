@@ -6,6 +6,8 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <RootNamespace>LantoChat.Server</RootNamespace>
     <InvariantGlobalization>false</InvariantGlobalization>
+    <!-- Иконка исполняемого файла сервера (Проводник, диспетчер задач) -->
+    <ApplicationIcon>Assets\app.ico</ApplicationIcon>
   </PropertyGroup>
 
   <ItemGroup>
