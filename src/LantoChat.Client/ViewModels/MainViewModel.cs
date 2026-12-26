@@ -569,6 +569,8 @@ public sealed partial class MainViewModel : ObservableObject
         IsConnected = true;
         _ = LoadGroupsAsync();
         _ = RefreshPrimarySessionAsync();
+        // Дослать отчёты клиентской очистки, не отправленные из-за отсутствия соединения.
+        _ = LocalCleanupService.Instance.FlushPendingAsync();
     });
 
     /// <summary>
@@ -656,6 +658,18 @@ public sealed partial class MainViewModel : ObservableObject
                         var groups = reactionsEl.Deserialize<List<ReactionGroupDto>>(JsonDefaults.Options);
                         if (groups is not null) Post(() => ApplyReactions(rid, groups));
                     }
+                    break;
+
+                case WsMessageTypes.CleanupCommand:
+                    // Серверная команда на очистку клиентских данных (идемпотентно по command_id).
+                    if (root.Deserialize<CleanupCommandDto>(JsonDefaults.Options) is { } cleanupCmd)
+                        _ = LocalCleanupService.Instance.HandleCommandAsync(cleanupCmd);
+                    break;
+
+                case WsMessageTypes.CleanupConfigUpdate:
+                    // Конфигурация клиентской очистки — кэшируется для локального fallback-расписания.
+                    if (root.Deserialize<CleanupConfigUpdateDto>(JsonDefaults.Options) is { } cleanupCfg)
+                        _ = LocalCleanupService.Instance.UpdateConfigAsync(cleanupCfg);
                     break;
 
                 case WsMessageTypes.Error:

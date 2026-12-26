@@ -33,6 +33,9 @@ public partial class App : Application
         _api = new ApiClient();
         _ws = new WebSocketClient();
 
+        // Клиентская очистка (server-driven + локальное расписание): загрузить состояние и стартовать цикл.
+        LocalCleanupService.Instance.Init(_ws);
+
         try
         {
             var saved = AuthStore.Load();
