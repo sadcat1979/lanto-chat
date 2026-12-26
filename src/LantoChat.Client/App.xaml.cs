@@ -116,6 +116,13 @@ public partial class App : Application
 
         // Уведомления о новых сообщениях: клик открывает окно и нужный чат.
         vm.NotificationRequested += (groupId, title, author, body) => toast.Show(groupId, title, author, body);
+
+        // Окно собственного профиля: сессии (мультилогин) и сведения о клиентской очистке.
+        vm.ProfileRequested += () =>
+        {
+            var profile = new ProfileWindow(_api, _ws.SessionId) { Owner = window };
+            profile.Show();
+        };
         toast.Clicked += groupId =>
         {
             RestoreWindow(window);

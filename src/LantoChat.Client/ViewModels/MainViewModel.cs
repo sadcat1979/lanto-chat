@@ -116,6 +116,12 @@ public sealed partial class MainViewModel : ObservableObject
     /// <summary>Пользователь вышел из учётной записи (кнопка «Выйти»).</summary>
     public event Action? LogoutRequested;
 
+    /// <summary>Запрос открыть окно собственного профиля (обрабатывается в App.xaml.cs).</summary>
+    public event Action? ProfileRequested;
+
+    /// <summary>Запросить открытие окна профиля (кнопка «Профиль» в левой панели).</summary>
+    public void RequestProfile() => ProfileRequested?.Invoke();
+
     /// <summary>Сессия завершена администратором.</summary>
     public event Action? TerminatedByAdmin;
 

@@ -401,4 +401,79 @@
   <data name="status.sent_only" xml:space="preserve">
     <value>Sent</value>
   </data>
+  <data name="profile.title" xml:space="preserve">
+    <value>Profile</value>
+  </data>
+  <data name="profile.open" xml:space="preserve">
+    <value>Profile</value>
+  </data>
+  <data name="profile.username" xml:space="preserve">
+    <value>Username</value>
+  </data>
+  <data name="profile.role.admin" xml:space="preserve">
+    <value>Administrator</value>
+  </data>
+  <data name="profile.role.user" xml:space="preserve">
+    <value>User</value>
+  </data>
+  <data name="profile.sessions" xml:space="preserve">
+    <value>Sessions</value>
+  </data>
+  <data name="profile.sessions.empty" xml:space="preserve">
+    <value>No sessions</value>
+  </data>
+  <data name="profile.session.current" xml:space="preserve">
+    <value>this device</value>
+  </data>
+  <data name="profile.session.active" xml:space="preserve">
+    <value>active</value>
+  </data>
+  <data name="profile.session.inactive" xml:space="preserve">
+    <value>ended</value>
+  </data>
+  <data name="profile.session.ip" xml:space="preserve">
+    <value>IP address</value>
+  </data>
+  <data name="profile.session.os" xml:space="preserve">
+    <value>OS</value>
+  </data>
+  <data name="profile.session.client" xml:space="preserve">
+    <value>Client</value>
+  </data>
+  <data name="profile.session.locale" xml:space="preserve">
+    <value>Locale</value>
+  </data>
+  <data name="profile.session.connected" xml:space="preserve">
+    <value>Connected</value>
+  </data>
+  <data name="profile.session.last_activity" xml:space="preserve">
+    <value>Last activity</value>
+  </data>
+  <data name="profile.session.last_cleanup" xml:space="preserve">
+    <value>Last cleanup</value>
+  </data>
+  <data name="profile.last_cleanup" xml:space="preserve">
+    <value>Last cleanup: {0}</value>
+  </data>
+  <data name="profile.last_cleanup.never" xml:space="preserve">
+    <value>not yet</value>
+  </data>
+  <data name="profile.retention" xml:space="preserve">
+    <value>Retention: {0} days</value>
+  </data>
+  <data name="profile.cleanup_fallback" xml:space="preserve">
+    <value>Allow cleanup when server is unavailable</value>
+  </data>
+  <data name="profile.refresh" xml:space="preserve">
+    <value>Refresh</value>
+  </data>
+  <data name="profile.loading" xml:space="preserve">
+    <value>Loading…</value>
+  </data>
+  <data name="profile.error" xml:space="preserve">
+    <value>Failed to load profile</value>
+  </data>
+  <data name="profile.active_sessions" xml:space="preserve">
+    <value>Active sessions: {0}</value>
+  </data>
 </root>

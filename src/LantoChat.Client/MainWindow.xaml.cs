@@ -38,6 +38,12 @@ public partial class MainWindow : Window
         MessagesList.ScrollIntoView(MessagesList.Items[MessagesList.Items.Count - 1]);
     }
 
+    /// <summary>Кнопка «Профиль» в левой панели: открыть окно собственного профиля.</summary>
+    private void OnProfileClick(object sender, RoutedEventArgs e)
+    {
+        if (DataContext is MainViewModel vm) vm.RequestProfile();
+    }
+
     /// <summary>Enter — отправить сообщение (Shift+Enter — перенос строки).</summary>
     private void OnDraftKeyDown(object sender, KeyEventArgs e)
     {

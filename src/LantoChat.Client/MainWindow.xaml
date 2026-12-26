@@ -17,10 +17,21 @@
 
         <!-- Левая панель: пользователь, список чатов, выход -->
         <DockPanel Grid.Column="0" Background="#F3F4F6">
-            <StackPanel DockPanel.Dock="Top" Margin="14,12,14,8">
-                <TextBlock Text="{Binding UserDisplayName}" FontSize="15" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
-                <TextBlock Text="{Binding ConnectionText}" FontSize="11" Foreground="#6B7280" Margin="0,2,0,0" />
-            </StackPanel>
+            <Grid DockPanel.Dock="Top" Margin="14,12,14,8">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <StackPanel>
+                    <TextBlock Text="{Binding UserDisplayName}" FontSize="15" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                    <TextBlock Text="{Binding ConnectionText}" FontSize="11" Foreground="#6B7280" Margin="0,2,0,0" />
+                </StackPanel>
+                <!-- Открыть окно собственного профиля (сессии, очистка клиентских данных) -->
+                <Button Grid.Column="1" VerticalAlignment="Top" Padding="8,3" FontSize="11"
+                        AutomationProperties.AutomationId="OpenProfileButton"
+                        Content="{Binding [profile.open], Source={x:Static services:LocalizationService.Instance}}"
+                        Click="OnProfileClick" />
+            </Grid>
 
             <Border DockPanel.Dock="Bottom" BorderBrush="#E5E7EB" BorderThickness="0,1,0,0" Padding="10">
                 <Button Content="{Binding [main.logout], Source={x:Static services:LocalizationService.Instance}}"

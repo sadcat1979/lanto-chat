@@ -401,4 +401,79 @@
   <data name="status.sent_only" xml:space="preserve">
     <value>Отправлено</value>
   </data>
+  <data name="profile.title" xml:space="preserve">
+    <value>Профиль</value>
+  </data>
+  <data name="profile.open" xml:space="preserve">
+    <value>Профиль</value>
+  </data>
+  <data name="profile.username" xml:space="preserve">
+    <value>Логин</value>
+  </data>
+  <data name="profile.role.admin" xml:space="preserve">
+    <value>Администратор</value>
+  </data>
+  <data name="profile.role.user" xml:space="preserve">
+    <value>Пользователь</value>
+  </data>
+  <data name="profile.sessions" xml:space="preserve">
+    <value>Сессии</value>
+  </data>
+  <data name="profile.sessions.empty" xml:space="preserve">
+    <value>Нет данных о сессиях</value>
+  </data>
+  <data name="profile.session.current" xml:space="preserve">
+    <value>это устройство</value>
+  </data>
+  <data name="profile.session.active" xml:space="preserve">
+    <value>активна</value>
+  </data>
+  <data name="profile.session.inactive" xml:space="preserve">
+    <value>завершена</value>
+  </data>
+  <data name="profile.session.ip" xml:space="preserve">
+    <value>IP-адрес</value>
+  </data>
+  <data name="profile.session.os" xml:space="preserve">
+    <value>ОС</value>
+  </data>
+  <data name="profile.session.client" xml:space="preserve">
+    <value>Клиент</value>
+  </data>
+  <data name="profile.session.locale" xml:space="preserve">
+    <value>Язык</value>
+  </data>
+  <data name="profile.session.connected" xml:space="preserve">
+    <value>Подключена</value>
+  </data>
+  <data name="profile.session.last_activity" xml:space="preserve">
+    <value>Активность</value>
+  </data>
+  <data name="profile.session.last_cleanup" xml:space="preserve">
+    <value>Очистка</value>
+  </data>
+  <data name="profile.last_cleanup" xml:space="preserve">
+    <value>Последняя очистка: {0}</value>
+  </data>
+  <data name="profile.last_cleanup.never" xml:space="preserve">
+    <value>ещё не выполнялась</value>
+  </data>
+  <data name="profile.retention" xml:space="preserve">
+    <value>Срок хранения: {0} дн.</value>
+  </data>
+  <data name="profile.cleanup_fallback" xml:space="preserve">
+    <value>Разрешить очистку при недоступности сервера</value>
+  </data>
+  <data name="profile.refresh" xml:space="preserve">
+    <value>Обновить</value>
+  </data>
+  <data name="profile.loading" xml:space="preserve">
+    <value>Загрузка…</value>
+  </data>
+  <data name="profile.error" xml:space="preserve">
+    <value>Не удалось загрузить профиль</value>
+  </data>
+  <data name="profile.active_sessions" xml:space="preserve">
+    <value>Активных сессий: {0}</value>
+  </data>
 </root>
