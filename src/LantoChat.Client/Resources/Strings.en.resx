@@ -491,4 +491,34 @@
   <data name="profile.terminate.error" xml:space="preserve">
     <value>Failed to terminate session</value>
   </data>
+  <data name="updates.changelog" xml:space="preserve">
+    <value>What's new:</value>
+  </data>
+  <data name="updates.download_install" xml:space="preserve">
+    <value>Download and install</value>
+  </data>
+  <data name="updates.downloading" xml:space="preserve">
+    <value>Downloading update {0}…</value>
+  </data>
+  <data name="updates.download_error" xml:space="preserve">
+    <value>Failed to download update: {0}</value>
+  </data>
+  <data name="updates.ready" xml:space="preserve">
+    <value>Update {0} downloaded. The application will restart to install it.</value>
+  </data>
+  <data name="updates.force_title" xml:space="preserve">
+    <value>Update required</value>
+  </data>
+  <data name="updates.force_body" xml:space="preserve">
+    <value>A mandatory update {0} is available. You cannot continue without installing it.</value>
+  </data>
+  <data name="updates.updater_missing" xml:space="preserve">
+    <value>Update installer not found (updater\LantoChat.Updater.exe). Please reinstall LantoChat.</value>
+  </data>
+  <data name="updates.start_error" xml:space="preserve">
+    <value>Failed to start the update: {0}</value>
+  </data>
+  <data name="updates.installing" xml:space="preserve">
+    <value>Installing update {0}…</value>
+  </data>
 </root>

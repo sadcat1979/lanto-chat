@@ -239,6 +239,61 @@ public sealed class ApiClient : IDisposable
         }
     }
 
+    /// <summary>
+    /// Скачать обновление клиента (GET /api/client/download) с докачкой в .part.
+    /// Как и для вложений: Range + If-Range (ETag = SHA-256 файла обновления);
+    /// после скачивания SHA-256 сверяется, при несовпадении .part удаляется и бросается FileIntegrityFailed.
+    /// </summary>
+    public async Task DownloadClientUpdateAsync(string partPath, long totalSize, string sha256,
+        Action<long, long>? progress = null, CancellationToken ct = default)
+    {
+        if (BaseUrl.Length == 0) SetServer(null);
+
+        var existing = File.Exists(partPath) ? new FileInfo(partPath).Length : 0;
+        if (totalSize > 0 && existing > totalSize) existing = 0;
+
+        using var request = new HttpRequestMessage(HttpMethod.Get, $"{BaseUrl}/api/client/download");
+        if (existing > 0)
+        {
+            request.Headers.Range = new RangeHeaderValue(existing, null);
+            request.Headers.IfRange = new RangeConditionHeaderValue(new EntityTagHeaderValue($"\"{sha256}\""));
+        }
+
+        using var response = await _downloadHttp.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct).ConfigureAwait(false);
+
+        if (!response.IsSuccessStatusCode)
+        {
+            var text = await response.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
+            throw ToException(text, (int)response.StatusCode);
+        }
+
+        var append = response.StatusCode == HttpStatusCode.PartialContent && existing > 0;
+        long received = append ? existing : 0;
+
+        await using (var file = new FileStream(partPath, append ? FileMode.Append : FileMode.Create, FileAccess.Write,
+                         FileShare.None, 64 * 1024, useAsync: true))
+        using (var stream = await response.Content.ReadAsStreamAsync(ct).ConfigureAwait(false))
+        {
+            var buffer = new byte[64 * 1024];
+            while (true)
+            {
+                var read = await stream.ReadAsync(buffer, ct).ConfigureAwait(false);
+                if (read == 0) break;
+                await file.WriteAsync(buffer.AsMemory(0, read), ct).ConfigureAwait(false);
+                received += read;
+                progress?.Invoke(received, totalSize);
+            }
+            await file.FlushAsync(ct).ConfigureAwait(false);
+        }
+
+        var actualSha = await ComputeSha256Async(partPath, ct).ConfigureAwait(false);
+        if (!string.Equals(actualSha, sha256, StringComparison.OrdinalIgnoreCase))
+        {
+            try { File.Delete(partPath); } catch { /* повреждённый .part удалится при следующей попытке */ }
+            throw new ApiException(ErrorKeys.FileIntegrityFailed, 0);
+        }
+    }
+
     /// <summary>Вычислить SHA-256 файла (нижний регистр hex).</summary>
     public static async Task<string> ComputeSha256Async(string path, CancellationToken ct = default)
     {

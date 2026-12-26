@@ -491,4 +491,34 @@
   <data name="profile.terminate.error" xml:space="preserve">
     <value>Не удалось завершить сессию</value>
   </data>
+  <data name="updates.changelog" xml:space="preserve">
+    <value>Что нового:</value>
+  </data>
+  <data name="updates.download_install" xml:space="preserve">
+    <value>Скачать и установить</value>
+  </data>
+  <data name="updates.downloading" xml:space="preserve">
+    <value>Скачивание обновления {0}…</value>
+  </data>
+  <data name="updates.download_error" xml:space="preserve">
+    <value>Не удалось скачать обновление: {0}</value>
+  </data>
+  <data name="updates.ready" xml:space="preserve">
+    <value>Обновление {0} скачано. Приложение будет перезапущено для установки.</value>
+  </data>
+  <data name="updates.force_title" xml:space="preserve">
+    <value>Требуется обновление</value>
+  </data>
+  <data name="updates.force_body" xml:space="preserve">
+    <value>Доступно обязательное обновление {0}. Без установки продолжить работу нельзя.</value>
+  </data>
+  <data name="updates.updater_missing" xml:space="preserve">
+    <value>Не найден установщик обновлений (updater\LantoChat.Updater.exe). Переустановите LantoChat.</value>
+  </data>
+  <data name="updates.start_error" xml:space="preserve">
+    <value>Не удалось запустить установку обновления: {0}</value>
+  </data>
+  <data name="updates.installing" xml:space="preserve">
+    <value>Установка обновления {0}…</value>
+  </data>
 </root>

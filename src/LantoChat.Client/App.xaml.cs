@@ -243,35 +243,73 @@ public partial class App : Application
     }
 
     /// <summary>
-    /// Проверка обновлений из меню трея: запрашивает /api/client/check и сообщает результат.
-    /// Скачивание и установка обновления реализуются на этапе 26.
+    /// Проверка обновлений из меню трея: /api/client/check → при наличии обновления
+    /// показывает changelog, скачивает файл (Range-докачка, SHA-256 до 3 попыток)
+    /// и запускает LantoChat.Updater.exe. При обязательном обновлении (force)
+    /// отказаться нельзя — окно без кнопки отмены.
     /// </summary>
     private async Task CheckUpdatesAsync(Window owner)
     {
+        var caption = LocalizationService.T("updates.title");
         try
         {
             var check = await _api.CheckClientUpdateAsync(MachineInfoProvider.ClientVersion);
-            if (check.UpdateAvailable && !string.IsNullOrEmpty(check.Version))
+            if (!check.UpdateAvailable || string.IsNullOrEmpty(check.Version))
             {
-                MessageBox.Show(owner,
-                    string.Format(LocalizationService.T("updates.available"), check.Version),
-                    LocalizationService.T("updates.title"), MessageBoxButton.OK, MessageBoxImage.Information);
+                MessageBox.Show(owner, LocalizationService.T("updates.none"),
+                    caption, MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+
+            // Текст диалога: версия + список изменений на текущем языке.
+            var text = string.Format(LocalizationService.T(
+                check.ForceUpdate ? "updates.force_body" : "updates.available"), check.Version);
+            if (!string.IsNullOrWhiteSpace(check.Changelog))
+                text += "\n\n" + LocalizationService.T("updates.changelog") + "\n" + check.Changelog;
+
+            if (check.ForceUpdate)
+            {
+                // Обязательное обновление: только «ОК», установка без возможности отказаться.
+                MessageBox.Show(owner, text,
+                    LocalizationService.T("updates.force_title"),
+                    MessageBoxButton.OK, MessageBoxImage.Warning);
             }
             else
             {
-                MessageBox.Show(owner, LocalizationService.T("updates.none"),
-                    LocalizationService.T("updates.title"), MessageBoxButton.OK, MessageBoxImage.Information);
+                var answer = MessageBox.Show(owner, text + "\n\n" + LocalizationService.T("updates.download_install"),
+                    caption, MessageBoxButton.YesNo, MessageBoxImage.Information);
+                if (answer != MessageBoxResult.Yes) return;
+            }
+
+            try
+            {
+                var installer = new UpdateInstaller();
+                var path = await installer.DownloadAsync(_api, check).ConfigureAwait(true);
+
+                MessageBox.Show(owner,
+                    string.Format(LocalizationService.T("updates.ready"), check.Version),
+                    caption, MessageBoxButton.OK, MessageBoxImage.Information);
+
+                installer.StartUpdater(path, check.Sha256);
+                // Апдейтер дождётся завершения этого процесса, заменит exe и перезапустит клиент.
+                Application.Current.Shutdown();
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(owner,
+                    string.Format(LocalizationService.T("updates.download_error"), ex.Message),
+                    caption, MessageBoxButton.OK, MessageBoxImage.Warning);
             }
         }
         catch (ApiException ex) when (ex.StatusCode == 426)
         {
             MessageBox.Show(owner, LocalizationService.TE(ErrorKeys.ClientVersionUnsupported),
-                LocalizationService.T("updates.title"), MessageBoxButton.OK, MessageBoxImage.Warning);
+                caption, MessageBoxButton.OK, MessageBoxImage.Warning);
         }
         catch
         {
             MessageBox.Show(owner, LocalizationService.T("updates.check_error"),
-                LocalizationService.T("updates.title"), MessageBoxButton.OK, MessageBoxImage.Warning);
+                caption, MessageBoxButton.OK, MessageBoxImage.Warning);
         }
     }
 }
