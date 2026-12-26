@@ -77,6 +77,39 @@ public sealed class SessionRepository
         return rows.ToList();
     }
 
+    /// <summary>Сессии пользователя (активные или все).</summary>
+    public async Task<List<SessionRow>> GetByUserAsync(long userId, bool includeInactive, CancellationToken ct = default)
+    {
+        await using var conn = await _db.OpenAsync(ct);
+        var rows = await conn.QueryAsync<SessionRow>(new CommandDefinition(
+            @"SELECT * FROM sessions
+              WHERE user_id = @UserId AND (@IncludeInactive = 1 OR is_active = 1)
+              ORDER BY connected_at DESC",
+            new { UserId = userId, IncludeInactive = includeInactive ? 1 : 0 }, cancellationToken: ct));
+        return rows.ToList();
+    }
+
+    /// <summary>Все сессии (активные или все), при необходимости — одного пользователя.</summary>
+    public async Task<List<SessionRow>> GetAllAsync(long? userId, bool includeInactive, CancellationToken ct = default)
+    {
+        await using var conn = await _db.OpenAsync(ct);
+        var rows = await conn.QueryAsync<SessionRow>(new CommandDefinition(
+            @"SELECT * FROM sessions
+              WHERE (@IncludeInactive = 1 OR is_active = 1)
+                AND (@UserId IS NULL OR user_id = @UserId)
+              ORDER BY is_active DESC, connected_at DESC",
+            new { UserId = userId, IncludeInactive = includeInactive ? 1 : 0 }, cancellationToken: ct));
+        return rows.ToList();
+    }
+
+    /// <summary>Время последней клиентской очистки пользователя (максимум по его сессиям).</summary>
+    public async Task<string?> GetLastCleanupAtAsync(long userId, CancellationToken ct = default)
+    {
+        await using var conn = await _db.OpenAsync(ct);
+        return await conn.ExecuteScalarAsync<string?>(new CommandDefinition(
+            "SELECT MAX(last_cleanup_at) FROM sessions WHERE user_id = @UserId", new { UserId = userId }, cancellationToken: ct));
+    }
+
     /// <summary>Идентификаторы пользователей, у которых есть хотя бы одна активная сессия.</summary>
     public async Task<List<long>> GetActiveUserIdsAsync(CancellationToken ct = default)
     {

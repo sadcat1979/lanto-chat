@@ -13,6 +13,18 @@ public sealed class UserDto
     public int ActiveSessions { get; set; }
 }
 
+/// <summary>Профиль пользователя: данные пользователя, его сессии и сведения о клиентской очистке.</summary>
+public sealed class UserProfileDto
+{
+    public UserDto User { get; set; } = new();
+    /// <summary>Сессии пользователя. Для чужого профиля заполняется только администратору.</summary>
+    public List<SessionDto> Sessions { get; set; } = new();
+    /// <summary>Время последней клиентской очистки (по всем сессиям пользователя).</summary>
+    public string? LastCleanupAt { get; set; }
+    /// <summary>Срок хранения клиентских данных (дней) из конфигурации сервера.</summary>
+    public int CleanupRetentionDays { get; set; }
+}
+
 /// <summary>Чат или группа.</summary>
 public sealed class GroupDto
 {

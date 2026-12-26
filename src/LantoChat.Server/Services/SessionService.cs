@@ -160,14 +160,9 @@ public sealed class SessionService
                 sessionId,
                 reason = "terminated_by_admin"
             })).ConfigureAwait(false);
-            try
-            {
-                await connection.Socket.CloseAsync(WebSocketCloseStatus.PolicyViolation, "session terminated", CancellationToken.None).ConfigureAwait(false);
-            }
-            catch
-            {
-                // Соединение могло закрыться одновременно с командой — не критично.
-            }
+            // Закрытие сокета — в фоне с таймаутом: не блокируем HTTP-ответ, если клиент
+            // не отвечает на close handshake (например, завис или уже отключился).
+            _ = CloseInBackgroundAsync(connection);
         }
 
         await _connections.BroadcastAsync(JsonDefaults.Serialize(new
@@ -182,6 +177,21 @@ public sealed class SessionService
         return (true, null);
     }
 
+    /// <summary>Фоновое закрытие сокета завершённой сессии: ждём close handshake не дольше 2 секунд, затем прерываем.</summary>
+    private static async Task CloseInBackgroundAsync(ClientConnection connection)
+    {
+        try
+        {
+            using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(2));
+            await connection.Socket.CloseAsync(WebSocketCloseStatus.PolicyViolation, "session terminated", cts.Token).ConfigureAwait(false);
+        }
+        catch
+        {
+            // Клиент не ответил на close handshake или соединение уже закрыто — принудительно прерываем.
+            try { connection.Socket.Abort(); } catch { /* сокет уже освобождён */ }
+        }
+    }
+
     /// <summary>Активные сессии (все или одного пользователя).</summary>
     public async Task<List<SessionDto>> GetActiveSessionsAsync(long? userId = null, CancellationToken ct = default)
     {
@@ -191,6 +201,29 @@ public sealed class SessionService
             list.Add(await ToDtoAsync(row, ct).ConfigureAwait(false));
         return list;
     }
+
+    /// <summary>Сессии пользователя (для профиля). includeInactive — включить завершённые.</summary>
+    public async Task<List<SessionDto>> GetSessionsAsync(long userId, bool includeInactive = false, CancellationToken ct = default)
+    {
+        var rows = await _sessions.GetByUserAsync(userId, includeInactive, ct).ConfigureAwait(false);
+        var list = new List<SessionDto>(rows.Count);
+        foreach (var row in rows)
+            list.Add(await ToDtoAsync(row, ct).ConfigureAwait(false));
+        return list;
+    }
+
+    /// <summary>Все сессии для админ-панели (активные или все, при необходимости — одного пользователя).</summary>
+    public async Task<List<SessionDto>> GetAllSessionsAsync(long? userId, bool includeInactive, CancellationToken ct = default)
+    {
+        var rows = await _sessions.GetAllAsync(userId, includeInactive, ct).ConfigureAwait(false);
+        var list = new List<SessionDto>(rows.Count);
+        foreach (var row in rows)
+            list.Add(await ToDtoAsync(row, ct).ConfigureAwait(false));
+        return list;
+    }
+
+    /// <summary>Время последней клиентской очистки пользователя.</summary>
+    public Task<string?> GetLastCleanupAtAsync(long userId, CancellationToken ct = default) => _sessions.GetLastCleanupAtAsync(userId, ct);
 
     /// <summary>Получить сессию по идентификатору.</summary>
     public Task<SessionRow?> GetByIdAsync(string id, CancellationToken ct = default) => _sessions.GetByIdAsync(id, ct);
