@@ -383,4 +383,16 @@
   <data name="reaction.quick" xml:space="preserve">
     <value>React</value>
   </data>
+  <data name="presence.online" xml:space="preserve">
+    <value>online</value>
+  </data>
+  <data name="presence.away" xml:space="preserve">
+    <value>away</value>
+  </data>
+  <data name="presence.offline" xml:space="preserve">
+    <value>offline</value>
+  </data>
+  <data name="presence.last_seen" xml:space="preserve">
+    <value>last seen at {0}</value>
+  </data>
 </root>

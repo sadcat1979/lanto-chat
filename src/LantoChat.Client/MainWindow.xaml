@@ -43,7 +43,7 @@
                                 <ColumnDefinition Width="*" />
                                 <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
-                            <StackPanel>
+                            <StackPanel ToolTip="{Binding OnlineText}">
                                 <TextBlock Text="{Binding DisplayName}" FontSize="13" FontWeight="Medium" TextTrimming="CharacterEllipsis" />
                                 <TextBlock Text="{Binding OnlineText}" FontSize="11" Foreground="#6B7280" />
                             </StackPanel>
@@ -73,6 +73,40 @@
                 <StackPanel>
                     <TextBlock Text="{Binding SelectedGroupTitle}" FontSize="16" FontWeight="SemiBold" />
                     <TextBlock Text="{Binding SelectedGroupOnline}" FontSize="11" Foreground="#6B7280" />
+                    <!-- Участники чата: точка присутствия + имя, тултип с подробным статусом -->
+                    <ItemsControl ItemsSource="{Binding Members}" Margin="0,6,0,0"
+                                  Visibility="{Binding HasMembers, Converter={StaticResource BoolToVis}}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <WrapPanel Orientation="Horizontal" />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate DataType="{x:Type vm:MemberItemViewModel}">
+                                <Border Background="#F3F4F6" CornerRadius="10" Padding="7,2" Margin="0,0,5,4"
+                                        ToolTip="{Binding Tooltip}">
+                                    <StackPanel Orientation="Horizontal">
+                                        <Ellipse Width="8" Height="8" VerticalAlignment="Center">
+                                            <Ellipse.Style>
+                                                <Style TargetType="Ellipse">
+                                                    <Setter Property="Fill" Value="#9CA3AF" />
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding IsOnline}" Value="True">
+                                                            <Setter Property="Fill" Value="#22C55E" />
+                                                        </DataTrigger>
+                                                        <DataTrigger Binding="{Binding IsAway}" Value="True">
+                                                            <Setter Property="Fill" Value="#F59E0B" />
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </Ellipse.Style>
+                                        </Ellipse>
+                                        <TextBlock Text="{Binding DisplayName}" FontSize="11" Margin="5,0,0,0" Foreground="#374151" />
+                                    </StackPanel>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
                 </StackPanel>
             </Border>
 

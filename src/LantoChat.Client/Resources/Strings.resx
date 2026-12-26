@@ -383,4 +383,16 @@
   <data name="reaction.quick" xml:space="preserve">
     <value>Реакция</value>
   </data>
+  <data name="presence.online" xml:space="preserve">
+    <value>в сети</value>
+  </data>
+  <data name="presence.away" xml:space="preserve">
+    <value>отошёл</value>
+  </data>
+  <data name="presence.offline" xml:space="preserve">
+    <value>не в сети</value>
+  </data>
+  <data name="presence.last_seen" xml:space="preserve">
+    <value>был(а) в {0}</value>
+  </data>
 </root>

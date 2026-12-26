@@ -209,7 +209,20 @@ public sealed class ChatWebSocketHandler
                 break;
 
             case WsMessageTypes.Heartbeat:
-                await _sessions.HeartbeatAsync(connection, ct).ConfigureAwait(false);
+                // Клиент передаёт active=false, когда пользователь не вводил данные дольше away_after_seconds.
+                var active = true;
+                try
+                {
+                    using var hbDoc = JsonDocument.Parse(json);
+                    if (hbDoc.RootElement.TryGetProperty("active", out var activeEl) &&
+                        activeEl.ValueKind is JsonValueKind.True or JsonValueKind.False)
+                        active = activeEl.GetBoolean();
+                }
+                catch (JsonException)
+                {
+                    // Некорректный JSON heartbeat — считаем пользователя активным.
+                }
+                await _sessions.HeartbeatAsync(connection, active, ct).ConfigureAwait(false);
                 break;
 
             case WsMessageTypes.CleanupReport:

@@ -116,11 +116,16 @@ public sealed class SessionService
         await _connections.BroadcastAsync(JsonDefaults.Serialize(new { type = WsMessageTypes.SessionConnected, session = dto })).ConfigureAwait(false);
     }
 
-    /// <summary>Heartbeat: обновить время активности и пересчитать presence (away → online).</summary>
-    public async Task HeartbeatAsync(ClientConnection connection, CancellationToken ct = default)
+    /// <summary>
+    /// Heartbeat: если клиент сообщил об активности пользователя (active = true) — обновить
+    /// время активности; затем пересчитать presence (away → online или online → away).
+    /// При active = false время активности не обновляется: пользователь отошёл (нет ввода &gt; 60 с).
+    /// </summary>
+    public async Task HeartbeatAsync(ClientConnection connection, bool active = true, CancellationToken ct = default)
     {
         if (connection.SessionId is null) return;
-        await _sessions.TouchActivityAsync(connection.SessionId, TimeUtil.NowIso(), ct).ConfigureAwait(false);
+        if (active)
+            await _sessions.TouchActivityAsync(connection.SessionId, TimeUtil.NowIso(), ct).ConfigureAwait(false);
         await UpdatePresenceAsync(connection.UserId, ct).ConfigureAwait(false);
     }
 

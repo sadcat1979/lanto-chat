@@ -230,16 +230,24 @@ public sealed class WebSocketClient : IAsyncDisposable
         }
     }
 
-    /// <summary>Отправка heartbeat каждые Protocol.HeartbeatIntervalSeconds (15 с).</summary>
+    /// <summary>
+    /// Отправка heartbeat каждые Protocol.HeartbeatIntervalSeconds (15 с).
+    /// Поле active отражает активность пользователя (GetLastInputInfo): при отсутствии ввода
+    /// дольше Protocol.AwayAfterSeconds сервер переводит присутствие в away.
+    /// </summary>
     private static async Task HeartbeatLoopAsync(ClientWebSocket socket, CancellationToken ct)
     {
         using var timer = new PeriodicTimer(TimeSpan.FromSeconds(Protocol.HeartbeatIntervalSeconds));
-        var payload = JsonDefaults.Serialize(new { type = WsMessageTypes.Heartbeat });
         while (await timer.WaitForNextTickAsync(ct).ConfigureAwait(false))
         {
             if (socket.State != WebSocketState.Open) return;
             try
             {
+                var payload = JsonDefaults.Serialize(new
+                {
+                    type = WsMessageTypes.Heartbeat,
+                    active = ActivityMonitor.IsUserActive()
+                });
                 var bytes = Encoding.UTF8.GetBytes(payload);
                 await socket.SendAsync(new ArraySegment<byte>(bytes), WebSocketMessageType.Text, true, ct).ConfigureAwait(false);
             }

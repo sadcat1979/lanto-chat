@@ -51,6 +51,12 @@ public sealed partial class MainViewModel : ObservableObject
     /// <summary>Быстрые реакции для контекстного меню сообщения (правый клик).</summary>
     public static IReadOnlyList<string> QuickReactions { get; } = new[] { "👍", "❤️", "😄", "😮", "😢", "🙏" };
 
+    /// <summary>Участники выбранного чата с индикаторами присутствия (шапка чата).</summary>
+    public ObservableCollection<MemberItemViewModel> Members { get; } = new();
+
+    /// <summary>Показывать список участников в шапке.</summary>
+    public bool HasMembers => Members.Count > 0;
+
     /// <summary>Сообщения выбранного чата в хронологическом порядке.</summary>
     public ObservableCollection<MessageItemViewModel> Messages { get; } = new();
 
@@ -125,7 +131,40 @@ public sealed partial class MainViewModel : ObservableObject
         OnPropertyChanged(nameof(SelectedGroupOnline));
         OnPropertyChanged(nameof(HasSelectedGroup));
         OnPropertyChanged(nameof(IsEmptyChat));
-        if (value is not null) _ = LoadHistoryAsync(reset: true);
+        if (value is not null)
+        {
+            _ = LoadHistoryAsync(reset: true);
+            _ = LoadMembersAsync(value.Id);
+        }
+        else
+        {
+            Members.Clear();
+            OnPropertyChanged(nameof(HasMembers));
+        }
+    }
+
+    /// <summary>Загрузить участников чата с их присутствием (для индикаторов и тултипов в шапке).</summary>
+    private async Task LoadMembersAsync(long groupId)
+    {
+        try
+        {
+            var users = await _api.GetGroupMembersAsync(groupId).ConfigureAwait(false);
+            Post(() =>
+            {
+                if (SelectedGroup?.Id != groupId) return;
+                Members.Clear();
+                // Сначала в сети, затем отошедшие, затем остальные — по алфавиту.
+                var ordered = users
+                    .OrderBy(u => u.Presence == "online" ? 0 : u.Presence == "away" ? 1 : 2)
+                    .ThenBy(u => u.DisplayName, StringComparer.CurrentCultureIgnoreCase);
+                foreach (var user in ordered) Members.Add(new MemberItemViewModel(user));
+                OnPropertyChanged(nameof(HasMembers));
+            });
+        }
+        catch
+        {
+            // Список участников не критичен для чата.
+        }
     }
 
     private void OnMessagesChanged(object? sender, NotifyCollectionChangedEventArgs e)
@@ -543,12 +582,31 @@ public sealed partial class MainViewModel : ObservableObject
 
                 case WsMessageTypes.GroupMembershipChanged:
                     _ = LoadGroupsAsync();
+                    // Состав участников выбранного чата мог измениться — обновляем шапку.
+                    if (SelectedGroup is not null) _ = LoadMembersAsync(SelectedGroup.Id);
                     break;
 
                 case WsMessageTypes.SessionConnected:
                 case WsMessageTypes.SessionDisconnected:
                     // Состав активных сессий изменился — основная сессия могла смениться.
                     _ = RefreshPrimarySessionAsync();
+                    break;
+
+                case WsMessageTypes.PresenceChanged:
+                    if (root.TryGetProperty("userId", out var pUidEl) && root.TryGetProperty("presence", out var pEl))
+                    {
+                        var pUid = pUidEl.GetInt64();
+                        var presence = pEl.GetString() ?? "offline";
+                        var lastSeen = root.TryGetProperty("lastSeenAt", out var lsEl) && lsEl.ValueKind == JsonValueKind.String
+                            ? lsEl.GetString()
+                            : null;
+                        Post(() => ApplyPresenceChanged(pUid, presence, lastSeen));
+                        // Счётчики «онлайн: N/M» в списке чатов пересчитываются на сервере.
+                        _ = LoadGroupsAsync();
+                        // Если пользователь не в списке участников (например, только что зарегистрировался) — обновить состав.
+                        if (Members.All(m => m.Id != pUid) && SelectedGroup is not null)
+                            _ = LoadMembersAsync(SelectedGroup.Id);
+                    }
                     break;
 
                 case WsMessageTypes.MessageStatusChanged:
@@ -671,6 +729,13 @@ public sealed partial class MainViewModel : ObservableObject
         message?.ApplyStatus(status);
     }
 
+    /// <summary>Обновить присутствие участника в шапке по событию presence_changed.</summary>
+    private void ApplyPresenceChanged(long userId, string presence, string? lastSeenAt)
+    {
+        var member = Members.FirstOrDefault(m => m.Id == userId);
+        member?.ApplyPresence(presence, lastSeenAt);
+    }
+
     /// <summary>Обновить пилюли реакций сообщения по событию reaction_changed.</summary>
     private void ApplyReactions(long messageId, List<ReactionGroupDto> reactions)
     {
@@ -700,6 +765,7 @@ public sealed partial class MainViewModel : ObservableObject
             OnPropertyChanged(nameof(SelectedGroupOnline));
             foreach (var group in Groups) group.RefreshLocalization();
             foreach (var message in Messages) message.RefreshLocalization();
+            foreach (var member in Members) member.RefreshLocalization();
         });
     }
 
