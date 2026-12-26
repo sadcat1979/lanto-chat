@@ -1,0 +1,26 @@
+namespace LantoChat.Client.Models;
+
+/// <summary>Пользовательские настройки клиента (%APPDATA%\LantoChat\settings.json).</summary>
+public sealed class ClientSettings
+{
+    /// <summary>Язык интерфейса: "auto" (по ОС), "ru" или "en".</summary>
+    public string Language { get; set; } = "auto";
+
+    /// <summary>Сворачивать в системный трей вместо закрытия.</summary>
+    public bool MinimizeToTray { get; set; } = true;
+
+    /// <summary>Устанавливать скачанное обновление при выходе.</summary>
+    public bool AutoInstallUpdatesOnExit { get; set; } = true;
+
+    /// <summary>Показывать Toast-уведомления о новых сообщениях.</summary>
+    public bool NotificationsEnabled { get; set; } = true;
+
+    /// <summary>Показывать уведомления только в основной (первой) сессии пользователя.</summary>
+    public bool NotificationsOnlyPrimarySession { get; set; }
+
+    /// <summary>Разрешить очистку клиентских данных при недоступности сервера (локальный fallback).</summary>
+    public bool ClientCleanupEnabled { get; set; } = true;
+
+    /// <summary>Локальный срок хранения данных для fallback-очистки, дней.</summary>
+    public int ClientCleanupRetentionDays { get; set; } = 30;
+}

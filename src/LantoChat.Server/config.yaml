@@ -1,0 +1,57 @@
+# Конфигурация сервера LantoChat.
+# Пути указываются относительно каталога, из которого запущен сервер.
+
+server:
+  host: 0.0.0.0
+  port: 7800
+
+database:
+  path: data/lantochat.db
+
+files:
+  storage_path: data/files
+  max_upload_size_mb: 4096
+
+logging:
+  path: logs/server-.log
+  retained_file_count: 14
+  file_size_limit_mb: 20
+  minimum_level: Information
+
+auth:
+  token_ttl_days: 30
+  bcrypt_work_factor: 11
+
+presence:
+  heartbeat_interval_seconds: 15
+  away_after_seconds: 60
+
+sessions:
+  # 0 — без ограничения одновременных сессий пользователя
+  max_sessions_per_user: 0
+
+updates:
+  path: data/updates
+  protocol_version: 1
+
+# Серверная автоочистка сообщений и файлов
+cleanup:
+  enabled: true
+  schedule: "22:00"
+  retention_days: 90
+  cleanup_orphan_files: true
+
+# Server-driven очистка клиентских данных
+client_cleanup:
+  enabled: true
+  retention_days: 30
+  run_when_client_connects: true
+  schedule: "03:00"
+  categories:
+    message_cache: true
+    emoji_history: true
+    downloaded_files: true
+    attachment_cache: true
+    temp_files: true
+    partial_updates: true
+    client_logs: true

@@ -1,0 +1,174 @@
+namespace LantoChat.Shared;
+
+/// <summary>Пользователь системы (без чувствительных данных).</summary>
+public sealed class UserDto
+{
+    public long Id { get; set; }
+    public string Username { get; set; } = "";
+    public string DisplayName { get; set; } = "";
+    public string Role { get; set; } = "user";
+    /// <summary>Агрегированный статус присутствия: online / away / offline.</summary>
+    public string? Presence { get; set; }
+    public string? LastSeenAt { get; set; }
+    public int ActiveSessions { get; set; }
+}
+
+/// <summary>Чат или группа.</summary>
+public sealed class GroupDto
+{
+    public long Id { get; set; }
+    /// <summary>Название. Для системной группы равно null — клиент показывает локализованную подпись.</summary>
+    public string? Name { get; set; }
+    /// <summary>Ключ системной группы (например, "general"). Для обычных групп null.</summary>
+    public string? SystemKey { get; set; }
+    public bool IsSystem { get; set; }
+    public int MemberCount { get; set; }
+    public int OnlineCount { get; set; }
+    public string? LastMessageAt { get; set; }
+    public int UnreadCount { get; set; }
+}
+
+/// <summary>Вложение сообщения.</summary>
+public sealed class AttachmentDto
+{
+    public long Id { get; set; }
+    public string FileName { get; set; } = "";
+    public long Size { get; set; }
+    public string Sha256 { get; set; } = "";
+    public bool IsDirectory { get; set; }
+}
+
+/// <summary>Статус доставки/прочтения сообщения конкретным пользователем.</summary>
+public sealed class ReceiptDto
+{
+    public long UserId { get; set; }
+    /// <summary>sent / delivered / read.</summary>
+    public string Status { get; set; } = "sent";
+    public string UpdatedAt { get; set; } = "";
+}
+
+/// <summary>Агрегированная реакция на сообщение.</summary>
+public sealed class ReactionDto
+{
+    public string Emoji { get; set; } = "";
+    public int Count { get; set; }
+    /// <summary>Поставил ли текущий пользователь эту реакцию.</summary>
+    public bool Mine { get; set; }
+}
+
+/// <summary>Сообщение чата.</summary>
+public sealed class MessageDto
+{
+    public long Id { get; set; }
+    public long GroupId { get; set; }
+    public long? UserId { get; set; }
+    public string? UserName { get; set; }
+    /// <summary>text / system / file.</summary>
+    public string Kind { get; set; } = "text";
+    public string? Text { get; set; }
+    /// <summary>Ключ системного события (например, "user_joined").</summary>
+    public string? SystemEvent { get; set; }
+    public AttachmentDto? Attachment { get; set; }
+    public string CreatedAt { get; set; } = "";
+    public List<ReceiptDto>? Receipts { get; set; }
+    public List<ReactionDto>? Reactions { get; set; }
+}
+
+/// <summary>Клиентская сессия (подключённая копия клиента).</summary>
+public sealed class SessionDto
+{
+    public string Id { get; set; } = "";
+    public long UserId { get; set; }
+    public string? Username { get; set; }
+    public string? DisplayName { get; set; }
+    public string? ComputerName { get; set; }
+    public string? IpAddress { get; set; }
+    public string? OsVersion { get; set; }
+    public string? ClientVersion { get; set; }
+    public string? Locale { get; set; }
+    public string ConnectedAt { get; set; } = "";
+    public string? LastActivityAt { get; set; }
+    public bool IsActive { get; set; }
+    public string? LastCleanupAt { get; set; }
+}
+
+/// <summary>Конфигурация клиентской очистки (редактируется в админ-панели).</summary>
+public sealed class ClientCleanupConfigDto
+{
+    public bool Enabled { get; set; } = true;
+    public int RetentionDays { get; set; } = 30;
+    /// <summary>Список активных категорий (см. CleanupCategories).</summary>
+    public List<string> Categories { get; set; } = new(CleanupCategories.All);
+    /// <summary>Время ежедневного запуска в формате "HH:mm" (локальное время сервера).</summary>
+    public string Schedule { get; set; } = "03:00";
+    /// <summary>Досылать пропущенную очистку при подключении клиента.</summary>
+    public bool RunWhenClientConnects { get; set; } = true;
+}
+
+/// <summary>Команда сервера на очистку клиентских данных (WS-сообщение cleanup_command).</summary>
+public sealed class CleanupCommandDto
+{
+    public string CommandId { get; set; } = "";
+    public int RetentionDays { get; set; }
+    public List<string> Categories { get; set; } = new();
+    public string IssuedAt { get; set; } = "";
+}
+
+/// <summary>Отчёт клиента о выполненной очистке (WS-сообщение cleanup_report).</summary>
+public sealed class CleanupReportDto
+{
+    public string CommandId { get; set; } = "";
+    public string SessionId { get; set; } = "";
+    public string ComputerName { get; set; } = "";
+    public string ExecutedAt { get; set; } = "";
+    public long FreedBytes { get; set; }
+    /// <summary>Количество удалённых объектов по категориям.</summary>
+    public Dictionary<string, int> Deleted { get; set; } = new();
+    /// <summary>Ошибки (не более 4 КБ суммарно).</summary>
+    public List<string> Errors { get; set; } = new();
+}
+
+/// <summary>Обновление конфигурации клиентской очистки (WS-сообщение cleanup_config_update).</summary>
+public sealed class CleanupConfigUpdateDto
+{
+    public int RetentionDays { get; set; }
+    public List<string> Categories { get; set; } = new();
+    public string Schedule { get; set; } = "03:00";
+    public bool RunWhenClientConnects { get; set; }
+}
+
+/// <summary>Ответ сервера на проверку обновлений клиента.</summary>
+public sealed class UpdateCheckResponse
+{
+    public bool UpdateAvailable { get; set; }
+    public bool ForceUpdate { get; set; }
+    public string? Version { get; set; }
+    public string? MinVersion { get; set; }
+    public string? Filename { get; set; }
+    public string? Sha256 { get; set; }
+    public long Size { get; set; }
+    public string? ReleasedAt { get; set; }
+    public string? Changelog { get; set; }
+}
+
+/// <summary>Манифест опубликованного обновления (data/updates/manifest.json).</summary>
+public sealed class UpdateManifest
+{
+    public string Version { get; set; } = "";
+    public string MinVersion { get; set; } = "";
+    public string Filename { get; set; } = "";
+    public string Sha256 { get; set; } = "";
+    public long Size { get; set; }
+    public string ReleasedAt { get; set; } = "";
+    public string? ChangelogRu { get; set; }
+    public string? ChangelogEn { get; set; }
+    public int ProtocolVersion { get; set; } = Protocol.Version;
+}
+
+/// <summary>Стандартный ответ API с ошибкой: код и ключ локализации.</summary>
+public sealed class ApiErrorResponse
+{
+    public string Error { get; set; } = "";
+    public string? Message { get; set; }
+    public object? Details { get; set; }
+}

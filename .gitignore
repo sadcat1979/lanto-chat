@@ -1,0 +1,17 @@
+# Сборочные артефакты
+bin/
+obj/
+*.user
+*.suo
+.vs/
+
+# Данные и логи сервера (создаются при запуске)
+/src/LantoChat.Server/data/
+/src/LantoChat.Server/logs/
+*.db
+*.db-shm
+*.db-wal
+
+# Скачанные обновления и прочие временные файлы
+*.part
+*.bak

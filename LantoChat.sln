@@ -1,0 +1,48 @@
+﻿
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.0.31903.59
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "src", "src", "{D94E20CE-C9A3-431E-8EAD-316798DA50AD}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "LantoChat.Shared", "src\LantoChat.Shared\LantoChat.Shared.csproj", "{32180BEC-6347-4A73-84C2-5BEC7B3ADCE9}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "LantoChat.Server", "src\LantoChat.Server\LantoChat.Server.csproj", "{B6CB9628-51C9-4B6D-9DA7-AC8713800591}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "LantoChat.Client", "src\LantoChat.Client\LantoChat.Client.csproj", "{745A5625-1C83-4682-AA51-54A768BF72FF}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "LantoChat.Updater", "src\LantoChat.Updater\LantoChat.Updater.csproj", "{08F29A6F-219D-4494-8E4C-6D4C62B87220}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{32180BEC-6347-4A73-84C2-5BEC7B3ADCE9}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{32180BEC-6347-4A73-84C2-5BEC7B3ADCE9}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{32180BEC-6347-4A73-84C2-5BEC7B3ADCE9}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{32180BEC-6347-4A73-84C2-5BEC7B3ADCE9}.Release|Any CPU.Build.0 = Release|Any CPU
+		{B6CB9628-51C9-4B6D-9DA7-AC8713800591}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{B6CB9628-51C9-4B6D-9DA7-AC8713800591}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{B6CB9628-51C9-4B6D-9DA7-AC8713800591}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{B6CB9628-51C9-4B6D-9DA7-AC8713800591}.Release|Any CPU.Build.0 = Release|Any CPU
+		{745A5625-1C83-4682-AA51-54A768BF72FF}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{745A5625-1C83-4682-AA51-54A768BF72FF}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{745A5625-1C83-4682-AA51-54A768BF72FF}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{745A5625-1C83-4682-AA51-54A768BF72FF}.Release|Any CPU.Build.0 = Release|Any CPU
+		{08F29A6F-219D-4494-8E4C-6D4C62B87220}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{08F29A6F-219D-4494-8E4C-6D4C62B87220}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{08F29A6F-219D-4494-8E4C-6D4C62B87220}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{08F29A6F-219D-4494-8E4C-6D4C62B87220}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(NestedProjects) = preSolution
+		{32180BEC-6347-4A73-84C2-5BEC7B3ADCE9} = {D94E20CE-C9A3-431E-8EAD-316798DA50AD}
+		{B6CB9628-51C9-4B6D-9DA7-AC8713800591} = {D94E20CE-C9A3-431E-8EAD-316798DA50AD}
+		{745A5625-1C83-4682-AA51-54A768BF72FF} = {D94E20CE-C9A3-431E-8EAD-316798DA50AD}
+		{08F29A6F-219D-4494-8E4C-6D4C62B87220} = {D94E20CE-C9A3-431E-8EAD-316798DA50AD}
+	EndGlobalSection
+EndGlobal
