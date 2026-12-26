@@ -524,4 +524,40 @@
   <data name="shell.send_to" xml:space="preserve">
     <value>Send to LantoChat</value>
   </data>
+  <data name="tray.settings" xml:space="preserve">
+    <value>Settings</value>
+  </data>
+  <data name="settings.title" xml:space="preserve">
+    <value>Settings</value>
+  </data>
+  <data name="settings.language" xml:space="preserve">
+    <value>Interface language</value>
+  </data>
+  <data name="settings.language.system" xml:space="preserve">
+    <value>System</value>
+  </data>
+  <data name="settings.minimize_to_tray" xml:space="preserve">
+    <value>Minimize to tray on close</value>
+  </data>
+  <data name="settings.auto_updates" xml:space="preserve">
+    <value>Install downloaded updates on exit</value>
+  </data>
+  <data name="settings.notifications" xml:space="preserve">
+    <value>Show notifications about new messages</value>
+  </data>
+  <data name="settings.notifications_primary" xml:space="preserve">
+    <value>Notifications only in primary session</value>
+  </data>
+  <data name="settings.cleanup_enabled" xml:space="preserve">
+    <value>Allow cleanup when the server is unavailable</value>
+  </data>
+  <data name="settings.cleanup_retention" xml:space="preserve">
+    <value>Data retention, days</value>
+  </data>
+  <data name="settings.saved" xml:space="preserve">
+    <value>Settings saved</value>
+  </data>
+  <data name="settings.open" xml:space="preserve">
+    <value>Open</value>
+  </data>
 </root>

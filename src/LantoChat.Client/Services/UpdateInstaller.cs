@@ -15,6 +15,9 @@ public sealed class UpdateInstaller
     /// <summary>Число попыток скачивания при несовпадении контрольной суммы.</summary>
     private const int MaxAttempts = 3;
 
+    /// <summary>Файл состояния «скачано и готово к установке при выходе» (updates\pending_update.json).</summary>
+    private static string PendingFile => Path.Combine(ClientPaths.Updates, "pending_update.json");
+
     /// <summary>Скачать обновление. Возвращает путь к итоговому файлу в updates\.</summary>
     /// <exception cref="ApiException">Ошибка сети или превышено число попыток (FileIntegrityFailed).</exception>
     public async Task<string> DownloadAsync(ApiClient api, UpdateCheckResponse check,
@@ -37,6 +40,7 @@ public sealed class UpdateInstaller
 
                 // SHA-256 сошёлся — переводим .part в итоговое имя.
                 File.Move(partPath, target, overwrite: true);
+                SavePending(target, check.Sha256, check.Version);
                 return target;
             }
             catch (ApiException ex) when (ex.ErrorKey == ErrorKeys.FileIntegrityFailed && attempt < MaxAttempts)
@@ -77,5 +81,73 @@ public sealed class UpdateInstaller
         if (process is null)
             throw new InvalidOperationException($"Failed to start {updater}");
         return process;
+    }
+
+    // ---------- Установка при выходе (auto_install_updates_on_exit) ----------
+
+    /// <summary>Сохранить состояние «скачано»: путь, SHA-256 и версия обновления.</summary>
+    private static void SavePending(string path, string sha256, string? version)
+    {
+        try
+        {
+            ClientPaths.Ensure(ClientPaths.Updates);
+            var json = System.Text.Json.JsonSerializer.Serialize(new PendingUpdate { Path = path, Sha256 = sha256, Version = version });
+            File.WriteAllText(PendingFile + ".tmp", json);
+            File.Move(PendingFile + ".tmp", PendingFile, overwrite: true);
+        }
+        catch
+        {
+            // Без состояния установка при выходе просто не сработает — не критично.
+        }
+    }
+
+    /// <summary>Прочитать состояние «скачано» (null — обновление не скачивалось или уже установлено).</summary>
+    public static PendingUpdate? TryGetPending()
+    {
+        try
+        {
+            if (!File.Exists(PendingFile)) return null;
+            var pending = System.Text.Json.JsonSerializer.Deserialize<PendingUpdate>(File.ReadAllText(PendingFile));
+            if (pending is null || string.IsNullOrWhiteSpace(pending.Path) || !File.Exists(pending.Path)) return null;
+            return pending;
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    /// <summary>Удалить состояние «скачано» (после успешного запуска апдейтера).</summary>
+    public static void ClearPending()
+    {
+        try { if (File.Exists(PendingFile)) File.Delete(PendingFile); } catch { /* не критично */ }
+    }
+
+    /// <summary>
+    /// Удалить состояние, если обновление уже установлено (текущая версия >= скачанной):
+    /// защита от повторной установки того же файла при следующих выходах.
+    /// </summary>
+    public static void ClearPendingIfInstalled()
+    {
+        var pending = TryGetPending();
+        if (pending is null) return;
+        if (string.IsNullOrWhiteSpace(pending.Version)) return;
+
+        var current = MachineInfoProvider.ClientVersion;
+        if (Version.TryParse(current, out var cur) && Version.TryParse(pending.Version, out var downloaded) && cur >= downloaded)
+            ClearPending();
+    }
+
+    /// <summary>Состояние скачанного обновления для установки при выходе.</summary>
+    public sealed class PendingUpdate
+    {
+        /// <summary>Путь к скачанному файлу обновления.</summary>
+        public string Path { get; set; } = "";
+
+        /// <summary>Ожидаемый SHA-256 файла.</summary>
+        public string Sha256 { get; set; } = "";
+
+        /// <summary>Версия обновления (для проверки «уже установлено»).</summary>
+        public string? Version { get; set; }
     }
 }

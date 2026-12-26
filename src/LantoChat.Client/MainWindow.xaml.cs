@@ -45,6 +45,12 @@ public partial class MainWindow : Window
         if (DataContext is MainViewModel vm) vm.RequestProfile();
     }
 
+    /// <summary>Кнопка «Настройки» в левой панели: открыть окно настроек.</summary>
+    private void OnSettingsClick(object sender, RoutedEventArgs e)
+    {
+        if (DataContext is MainViewModel vm) vm.RequestSettings();
+    }
+
     /// <summary>
     /// Правый клик по участнику в шапке чата: контекстное меню «Открыть профиль».
     /// </summary>

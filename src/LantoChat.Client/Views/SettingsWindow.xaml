@@ -1,0 +1,70 @@
+<Window x:Class="LantoChat.Client.Views.SettingsWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:services="clr-namespace:LantoChat.Client.Services"
+        Title="{Binding [settings.title], Source={x:Static services:LocalizationService.Instance}}"
+        Width="430" SizeToContent="Height" ResizeMode="NoResize"
+        WindowStartupLocation="CenterOwner"
+        Background="#FFFFFF"
+        AutomationProperties.AutomationId="SettingsWindow">
+    <StackPanel Margin="18,16,18,16">
+
+        <!-- Язык: мгновенное переключение без перезапуска приложения -->
+        <TextBlock Text="{Binding [settings.language], Source={x:Static services:LocalizationService.Instance}}"
+                   FontWeight="SemiBold" Margin="0,0,0,6" />
+        <ComboBox x:Name="LanguageBox"
+                  AutomationProperties.AutomationId="SettingsLanguageBox"
+                  SelectedValuePath="Tag" SelectionChanged="OnLanguageChanged"
+                  HorizontalAlignment="Left" MinWidth="220" Margin="0,0,0,14">
+            <ComboBoxItem Tag="auto"
+                          Content="{Binding [settings.language.system], Source={x:Static services:LocalizationService.Instance}}" />
+            <ComboBoxItem Tag="ru"
+                          Content="{Binding [language.ru], Source={x:Static services:LocalizationService.Instance}}" />
+            <ComboBoxItem Tag="en"
+                          Content="{Binding [language.en], Source={x:Static services:LocalizationService.Instance}}" />
+        </ComboBox>
+
+        <CheckBox x:Name="MinimizeToTrayCheck"
+                  AutomationProperties.AutomationId="SettingsMinimizeToTrayCheck"
+                  Content="{Binding [settings.minimize_to_tray], Source={x:Static services:LocalizationService.Instance}}"
+                  Checked="OnFlagChanged" Unchecked="OnFlagChanged" Margin="0,0,0,6" />
+        <CheckBox x:Name="AutoUpdatesCheck"
+                  AutomationProperties.AutomationId="SettingsAutoUpdatesCheck"
+                  Content="{Binding [settings.auto_updates], Source={x:Static services:LocalizationService.Instance}}"
+                  Checked="OnFlagChanged" Unchecked="OnFlagChanged" Margin="0,0,0,6" />
+        <CheckBox x:Name="NotificationsCheck"
+                  AutomationProperties.AutomationId="SettingsNotificationsCheck"
+                  Content="{Binding [settings.notifications], Source={x:Static services:LocalizationService.Instance}}"
+                  Checked="OnFlagChanged" Unchecked="OnFlagChanged" Margin="0,0,0,6" />
+        <CheckBox x:Name="NotificationsPrimaryCheck"
+                  AutomationProperties.AutomationId="SettingsNotificationsPrimaryCheck"
+                  Content="{Binding [settings.notifications_primary], Source={x:Static services:LocalizationService.Instance}}"
+                  Checked="OnFlagChanged" Unchecked="OnFlagChanged" Margin="0,0,0,6" />
+        <CheckBox x:Name="CleanupEnabledCheck"
+                  AutomationProperties.AutomationId="SettingsCleanupEnabledCheck"
+                  Content="{Binding [settings.cleanup_enabled], Source={x:Static services:LocalizationService.Instance}}"
+                  Checked="OnFlagChanged" Unchecked="OnFlagChanged" Margin="0,0,0,10" />
+
+        <!-- Срок хранения для локальной (fallback) очистки -->
+        <StackPanel Orientation="Horizontal">
+            <TextBlock Text="{Binding [settings.cleanup_retention], Source={x:Static services:LocalizationService.Instance}}"
+                       VerticalAlignment="Center" />
+            <TextBox x:Name="RetentionBox"
+                     AutomationProperties.AutomationId="SettingsRetentionBox"
+                     Width="64" Margin="10,0,0,0" Padding="4,2"
+                     LostFocus="OnRetentionChanged" KeyDown="OnRetentionKeyDown" />
+        </StackPanel>
+
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,16,0,0">
+            <TextBlock x:Name="SavedText"
+                       AutomationProperties.AutomationId="SettingsSavedText"
+                       Text="{Binding [settings.saved], Source={x:Static services:LocalizationService.Instance}}"
+                       Foreground="#16A34A" FontSize="12" VerticalAlignment="Center" Margin="0,0,14,0"
+                       Visibility="Collapsed" />
+            <Button x:Name="SaveButton"
+                    AutomationProperties.AutomationId="SaveSettingsButton"
+                    Content="{Binding [common.save], Source={x:Static services:LocalizationService.Instance}}"
+                    Padding="16,4" Click="OnSaveClick" IsDefault="True" />
+        </StackPanel>
+    </StackPanel>
+</Window>

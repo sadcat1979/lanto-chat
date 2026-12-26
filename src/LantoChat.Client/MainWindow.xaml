@@ -26,11 +26,17 @@
                     <TextBlock Text="{Binding UserDisplayName}" FontSize="15" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
                     <TextBlock Text="{Binding ConnectionText}" FontSize="11" Foreground="#6B7280" Margin="0,2,0,0" />
                 </StackPanel>
-                <!-- Открыть окно собственного профиля (сессии, очистка клиентских данных) -->
-                <Button Grid.Column="1" VerticalAlignment="Top" Padding="8,3" FontSize="11"
-                        AutomationProperties.AutomationId="OpenProfileButton"
-                        Content="{Binding [profile.open], Source={x:Static services:LocalizationService.Instance}}"
-                        Click="OnProfileClick" />
+                <!-- Открыть окна профиля (сессии, очистка) и настроек -->
+                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Top">
+                    <Button Padding="8,3" FontSize="11"
+                            AutomationProperties.AutomationId="OpenProfileButton"
+                            Content="{Binding [profile.open], Source={x:Static services:LocalizationService.Instance}}"
+                            Click="OnProfileClick" />
+                    <Button Padding="8,3" FontSize="11" Margin="6,0,0,0"
+                            AutomationProperties.AutomationId="SettingsButton"
+                            Content="{Binding [tray.settings], Source={x:Static services:LocalizationService.Instance}}"
+                            Click="OnSettingsClick" />
+                </StackPanel>
             </Grid>
 
             <Border DockPanel.Dock="Bottom" BorderBrush="#E5E7EB" BorderThickness="0,1,0,0" Padding="10">

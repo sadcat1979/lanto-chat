@@ -39,6 +39,9 @@ public partial class App : Application
         LocalizationService.Instance.ApplySetting(settings.Language);
         EmojiHistoryService.Instance.Load();
 
+        // Скачанное обновление могло уже быть установлено — снять флаг установки при выходе.
+        UpdateInstaller.ClearPendingIfInstalled();
+
         // Single-instance: второй экземпляр передаёт путь (--send) первому и завершается.
         _instanceId = SingleInstance.LoadOrCreateInstallId();
         _mutex = SingleInstance.AcquireMutex(_instanceId, out var isFirst);
@@ -133,9 +136,26 @@ public partial class App : Application
         LocalizationService.Instance.LanguageChanged += (_, _) => Update();
     }
 
-    /// <summary>Показать окно входа. prefill — данные для предзаполнения (адрес сервера и логин).</summary>
-    private void ShowLogin(AuthState? prefill)
+    /// <summary>Открытое окно настроек (создаётся один раз, повторные запросы — поверх).</summary>
+    private SettingsWindow? _settingsWindow;
+
+    /// <summary>Показать окно настроек: одно на все источники (кнопка в шапке, трей).</summary>
+    private void ShowSettings(Window owner)
     {
+        if (_settingsWindow is { IsLoaded: true })
+        {
+            RestoreWindow(_settingsWindow);
+            return;
+        }
+
+        _settingsWindow = new SettingsWindow { Owner = owner };
+        _settingsWindow.Closed += (_, _) => _settingsWindow = null;
+        _settingsWindow.Show();
+        _settingsWindow.Activate();
+    }
+
+    /// <summary>Показать окно входа. prefill — данные для предзаполнения (адрес сервера и логин).</summary>
+    private void ShowLogin(AuthState? prefill)    {
         var vm = new LoginViewModel(_api, prefill);
         var window = new LoginWindow { DataContext = vm };
         vm.Succeeded += auth =>
@@ -197,6 +217,10 @@ public partial class App : Application
 
         // Трей: открыть главное окно.
         tray.OpenRequested += () => RestoreWindow(window);
+
+        // Настройки: из шапки главного окна и из меню трея (одно окно на все источники).
+        vm.SettingsRequested += () => ShowSettings(window);
+        tray.SettingsRequested += () => ShowSettings(window);
 
         // Трей: проверить обновления (скачивание и установка — этап 26).
         tray.CheckUpdatesRequested += () => _ = CheckUpdatesAsync(window);
@@ -288,9 +312,27 @@ public partial class App : Application
         _ = vm.StartAsync();
     }
 
-    /// <summary>Освободить мьютекс единственного экземпляра при завершении.</summary>
+    /// <summary>Освободить мьютекс единственного экземпляра и при включённой настройке установить обновление.</summary>
     protected override void OnExit(ExitEventArgs e)
     {
+        // auto_install_updates_on_exit: заменить exe через апдейтер уже после завершения процесса.
+        try
+        {
+            if (SettingsService.Instance.Current.AutoInstallUpdatesOnExit)
+            {
+                var pending = UpdateInstaller.TryGetPending();
+                if (pending is not null)
+                {
+                    new UpdateInstaller().StartUpdater(pending.Path, pending.Sha256);
+                    UpdateInstaller.ClearPending();
+                }
+            }
+        }
+        catch
+        {
+            // Не удалось запустить апдейтер — обновление останется на потом (проверка при выходе ещё раз).
+        }
+
         if (_mutex is not null)
         {
             try { _mutex.ReleaseMutex(); } catch { /* уже освобождён */ }

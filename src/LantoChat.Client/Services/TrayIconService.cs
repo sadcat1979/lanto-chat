@@ -6,13 +6,14 @@ namespace LantoChat.Client.Services;
 
 /// <summary>
 /// Иконка в системном трее и её контекстное меню:
-/// Открыть / Проверить обновления / Язык (Русский, English) / Выход.
+/// Открыть / Настройки / Проверить обновления / Язык (Русский, English) / Выход.
 /// </summary>
 public sealed class TrayIconService : IDisposable
 {
     private readonly NotifyIcon _icon;
     private readonly ContextMenuStrip _menu;
     private readonly ToolStripMenuItem _openItem;
+    private readonly ToolStripMenuItem _settingsItem;
     private readonly ToolStripMenuItem _checkUpdatesItem;
     private readonly ToolStripMenuItem _languageItem;
     private readonly ToolStripMenuItem _languageRuItem;
@@ -21,6 +22,9 @@ public sealed class TrayIconService : IDisposable
 
     /// <summary>Открыть главное окно (двойной клик по иконке или пункт «Открыть»).</summary>
     public event Action? OpenRequested;
+
+    /// <summary>Открыть окно настроек.</summary>
+    public event Action? SettingsRequested;
 
     /// <summary>Проверить обновления.</summary>
     public event Action? CheckUpdatesRequested;
@@ -36,6 +40,7 @@ public sealed class TrayIconService : IDisposable
         _menu = new ContextMenuStrip();
 
         _openItem = new ToolStripMenuItem("", null, (_, _) => OpenRequested?.Invoke());
+        _settingsItem = new ToolStripMenuItem("", null, (_, _) => SettingsRequested?.Invoke());
         _checkUpdatesItem = new ToolStripMenuItem("", null, (_, _) => CheckUpdatesRequested?.Invoke());
         _languageItem = new ToolStripMenuItem();
         _languageRuItem = new ToolStripMenuItem("", null, (_, _) => LanguageRequested?.Invoke("ru"));
@@ -46,6 +51,7 @@ public sealed class TrayIconService : IDisposable
         _languageItem.DropDownItems.Add(_languageEnItem);
 
         _menu.Items.Add(_openItem);
+        _menu.Items.Add(_settingsItem);
         _menu.Items.Add(_checkUpdatesItem);
         _menu.Items.Add(_languageItem);
         _menu.Items.Add(new ToolStripSeparator());
@@ -67,6 +73,7 @@ public sealed class TrayIconService : IDisposable
     {
         var loc = LocalizationService.Instance;
         _openItem.Text = loc["tray.open"];
+        _settingsItem.Text = loc["tray.settings"];
         _checkUpdatesItem.Text = loc["tray.check_updates"];
         _languageItem.Text = loc["tray.language"];
         _languageRuItem.Text = loc["language.ru"];
