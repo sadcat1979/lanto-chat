@@ -311,4 +311,31 @@
   <data name="updates.check_error" xml:space="preserve">
     <value>Не удалось проверить обновления.</value>
   </data>
+  <data name="attach.attach" xml:space="preserve">
+    <value>Прикрепить</value>
+  </data>
+  <data name="attach.download" xml:space="preserve">
+    <value>Скачать</value>
+  </data>
+  <data name="attach.open" xml:space="preserve">
+    <value>Открыть</value>
+  </data>
+  <data name="attach.uploading" xml:space="preserve">
+    <value>Отправка…</value>
+  </data>
+  <data name="attach.downloading" xml:space="preserve">
+    <value>Скачивание…</value>
+  </data>
+  <data name="attach.size_b" xml:space="preserve">
+    <value>{0} Б</value>
+  </data>
+  <data name="attach.size_kb" xml:space="preserve">
+    <value>{0} КБ</value>
+  </data>
+  <data name="attach.size_mb" xml:space="preserve">
+    <value>{0} МБ</value>
+  </data>
+  <data name="attach.size_gb" xml:space="preserve">
+    <value>{0} ГБ</value>
+  </data>
 </root>

@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using System.Collections.Specialized;
+using System.IO;
 using System.Text.Json;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -18,6 +19,7 @@ public sealed partial class MainViewModel : ObservableObject
     private readonly ApiClient _api;
     private readonly WebSocketClient _ws;
     private readonly AuthState _auth;
+    private readonly AttachmentService _attachments;
     private readonly SynchronizationContext? _ui;
 
     private static LocalizationService Loc => LocalizationService.Instance;
@@ -30,6 +32,7 @@ public sealed partial class MainViewModel : ObservableObject
         _api = api;
         _ws = ws;
         _auth = auth;
+        _attachments = new AttachmentService(api);
         _ui = SynchronizationContext.Current;
 
         UserDisplayName = string.IsNullOrEmpty(auth.DisplayName) ? auth.Username : auth.DisplayName;
@@ -299,6 +302,149 @@ public sealed partial class MainViewModel : ObservableObject
 
     [RelayCommand]
     private void Logout() => LogoutRequested?.Invoke();
+
+    // ---------- Вложения ----------
+
+    /// <summary>Кнопка «Прикрепить»: выбрать один или несколько файлов и отправить их в текущий чат.</summary>
+    [RelayCommand]
+    private async Task AttachFilesAsync()
+    {
+        if (SelectedGroup is null) return;
+        var dialog = new Microsoft.Win32.OpenFileDialog
+        {
+            Multiselect = true,
+            Title = Loc["attach.attach"]
+        };
+        if (dialog.ShowDialog() == true) await SendFilesAsync(dialog.FileNames).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Отправить файлы и/или папки в текущий чат (drag&amp;drop, вставка из буфера, диалог).
+    /// Для каждого пути создаётся оптимистичное сообщение с прогрессом загрузки.
+    /// </summary>
+    public async Task SendFilesAsync(IEnumerable<string> paths)
+    {
+        var group = SelectedGroup;
+        if (group is null) return;
+
+        foreach (var path in paths)
+        {
+            if (string.IsNullOrWhiteSpace(path)) continue;
+            var isDir = Directory.Exists(path);
+            if (!isDir && !File.Exists(path)) continue;
+
+            var fileName = isDir
+                ? Path.GetFileName(Path.TrimEndingDirectorySeparator(path)) + ".zip"
+                : Path.GetFileName(path);
+            long size = 0;
+            if (!isDir)
+            {
+                try { size = new FileInfo(path).Length; }
+                catch { continue; }
+            }
+
+            var clientId = Guid.NewGuid().ToString("N");
+            var optimistic = new MessageItemViewModel(new MessageDto
+            {
+                Id = 0,
+                GroupId = group.Id,
+                UserId = _auth.UserId,
+                UserName = UserDisplayName,
+                Kind = "file",
+                CreatedAt = DateTime.UtcNow.ToString("yyyy-MM-ddTHH:mm:ss.fffZ"),
+                ClientMessageId = clientId,
+                Attachment = new AttachmentDto { FileName = fileName, Size = size, IsDirectory = isDir }
+            }, _auth.UserId, pending: true);
+            if (!isDir) optimistic.SetLocalFile(path);
+            optimistic.SetUploadProgress(0, size);
+
+            Messages.Add(optimistic);
+            ErrorMessage = "";
+
+            try
+            {
+                var dto = await _attachments.UploadAsync(group.Id, path, null, clientId,
+                    (done, total) => Post(() => optimistic.SetUploadProgress(done, total))).ConfigureAwait(false);
+                Post(() =>
+                {
+                    optimistic.Apply(dto);
+                    optimistic.ClearProgress();
+                });
+            }
+            catch (ApiException ex)
+            {
+                Post(() =>
+                {
+                    optimistic.ClearProgress();
+                    optimistic.MarkFailed();
+                    ErrorMessage = ex.LocalizedMessage;
+                });
+            }
+            catch (Exception)
+            {
+                Post(() =>
+                {
+                    optimistic.ClearProgress();
+                    optimistic.MarkFailed();
+                    ErrorMessage = LocalizationService.TE(ErrorKeys.InternalError);
+                });
+            }
+        }
+    }
+
+    /// <summary>Скачать вложение сообщения в %USERPROFILE%\Downloads\LantoChat с прогрессом.</summary>
+    [RelayCommand]
+    private async Task DownloadAttachmentAsync(MessageItemViewModel? message)
+    {
+        var attachment = message?.Dto?.Attachment;
+        if (message is null || attachment is null || attachment.Id <= 0) return;
+        if (!message.CanDownload) return;
+
+        message.BeginDownload();
+        message.SetDownloadProgress(0, attachment.Size);
+        try
+        {
+            var path = await _attachments.DownloadAsync(attachment,
+                (done, total) => Post(() => message.SetDownloadProgress(done, total))).ConfigureAwait(false);
+            Post(() =>
+            {
+                message.ClearProgress();
+                message.SetLocalFile(path);
+            });
+        }
+        catch (ApiException ex)
+        {
+            Post(() =>
+            {
+                message.ClearProgress();
+                ErrorMessage = ex.LocalizedMessage;
+            });
+        }
+        catch (Exception)
+        {
+            Post(() =>
+            {
+                message.ClearProgress();
+                ErrorMessage = LocalizationService.TE(ErrorKeys.InternalError);
+            });
+        }
+    }
+
+    /// <summary>Открыть локальный файл вложения системным приложением.</summary>
+    [RelayCommand]
+    private void OpenLocalFile(MessageItemViewModel? message)
+    {
+        var path = message?.LocalPath;
+        if (string.IsNullOrEmpty(path) || !File.Exists(path)) return;
+        try
+        {
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(path!) { UseShellExecute = true });
+        }
+        catch
+        {
+            ErrorMessage = LocalizationService.TE(ErrorKeys.InternalError);
+        }
+    }
 
     // ---------- События WebSocket ----------
 

@@ -1,11 +1,17 @@
 using System.Collections.Specialized;
+using System.IO;
 using System.Windows;
 using System.Windows.Input;
+using System.Windows.Media.Imaging;
+using LantoChat.Client.Services;
 using LantoChat.Client.ViewModels;
 
 namespace LantoChat.Client;
 
-/// <summary>Главное окно чата: список чатов слева, лента и ввод сообщения справа.</summary>
+/// <summary>
+/// Главное окно чата: список чатов слева, лента и ввод сообщения справа.
+/// Поддерживает drag&amp;drop файлов и папок и вставку файлов/изображений из буфера (Ctrl+V).
+/// </summary>
 public partial class MainWindow : Window
 {
     private INotifyCollectionChanged? _messages;
@@ -39,5 +45,76 @@ public partial class MainWindow : Window
             vm.SendCommand.Execute(null);
             e.Handled = true;
         }
+    }
+
+    /// <summary>
+    /// Ctrl+V в поле ввода: если в буфере обмена есть файлы или изображение — отправляем их вложениями,
+    /// иначе работает обычная вставка текста.
+    /// </summary>
+    private void OnDraftPreviewKeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.V || (Keyboard.Modifiers & ModifierKeys.Control) == 0) return;
+        if (DataContext is not MainViewModel vm || !vm.HasSelectedGroup) return;
+
+        var paths = GetClipboardAttachmentPaths();
+        if (paths.Count == 0) return;
+
+        e.Handled = true;
+        _ = vm.SendFilesAsync(paths);
+    }
+
+    /// <summary>Пути файлов из буфера обмена; растровое изображение сохраняется во временный PNG.</summary>
+    private static List<string> GetClipboardAttachmentPaths()
+    {
+        var result = new List<string>();
+        try
+        {
+            if (Clipboard.ContainsFileDropList())
+            {
+                foreach (var item in Clipboard.GetFileDropList())
+                {
+                    if (!string.IsNullOrEmpty(item)) result.Add(item);
+                }
+                if (result.Count > 0) return result;
+            }
+
+            if (Clipboard.ContainsImage())
+            {
+                var image = Clipboard.GetImage();
+                if (image is not null)
+                {
+                    ClientPaths.Ensure(ClientPaths.Temp);
+                    var path = Path.Combine(ClientPaths.Temp, $"paste-{DateTime.Now:yyyyMMdd-HHmmss-fff}.png");
+                    var encoder = new PngBitmapEncoder();
+                    encoder.Frames.Add(BitmapFrame.Create(image));
+                    using (var fs = File.Create(path)) encoder.Save(fs);
+                    result.Add(path);
+                }
+            }
+        }
+        catch
+        {
+            // Буфер обмена занят другим приложением — считаем, что вложений нет.
+        }
+        return result;
+    }
+
+    /// <summary>Drag&amp;drop: принимаем только файлы и только при выбранном чате.</summary>
+    private void OnDragOver(object sender, DragEventArgs e)
+    {
+        var canAccept = e.Data.GetDataPresent(DataFormats.FileDrop)
+                        && DataContext is MainViewModel vm && vm.HasSelectedGroup;
+        e.Effects = canAccept ? DragDropEffects.Copy : DragDropEffects.None;
+        e.Handled = true;
+    }
+
+    /// <summary>Drop: отправляем перетащенные файлы и папки в текущий чат.</summary>
+    private void OnDrop(object sender, DragEventArgs e)
+    {
+        if (DataContext is not MainViewModel vm) return;
+        if (e.Data.GetData(DataFormats.FileDrop) is not string[] paths || paths.Length == 0) return;
+
+        e.Handled = true;
+        _ = vm.SendFilesAsync(paths);
     }
 }

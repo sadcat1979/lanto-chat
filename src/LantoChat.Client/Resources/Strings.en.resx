@@ -311,4 +311,31 @@
   <data name="updates.check_error" xml:space="preserve">
     <value>Failed to check for updates.</value>
   </data>
+  <data name="attach.attach" xml:space="preserve">
+    <value>Attach</value>
+  </data>
+  <data name="attach.download" xml:space="preserve">
+    <value>Download</value>
+  </data>
+  <data name="attach.open" xml:space="preserve">
+    <value>Open</value>
+  </data>
+  <data name="attach.uploading" xml:space="preserve">
+    <value>Uploading…</value>
+  </data>
+  <data name="attach.downloading" xml:space="preserve">
+    <value>Downloading…</value>
+  </data>
+  <data name="attach.size_b" xml:space="preserve">
+    <value>{0} B</value>
+  </data>
+  <data name="attach.size_kb" xml:space="preserve">
+    <value>{0} KB</value>
+  </data>
+  <data name="attach.size_mb" xml:space="preserve">
+    <value>{0} MB</value>
+  </data>
+  <data name="attach.size_gb" xml:space="preserve">
+    <value>{0} GB</value>
+  </data>
 </root>

@@ -5,7 +5,8 @@
         xmlns:vm="clr-namespace:LantoChat.Client.ViewModels"
         Title="{Binding Title}"
         Height="720" Width="1040" MinHeight="480" MinWidth="760"
-        Background="#FFFFFF">
+        Background="#FFFFFF"
+        AllowDrop="True" DragOver="OnDragOver" Drop="OnDrop">
     <Grid>
         <Grid.ColumnDefinitions>
             <ColumnDefinition Width="270" />
@@ -117,7 +118,50 @@
                                             <TextBlock Text="{Binding Author}" FontSize="12" FontWeight="SemiBold" Foreground="#374151" />
                                             <TextBlock Text="{Binding Time}" FontSize="11" Foreground="#9CA3AF" Margin="8,0,0,0" />
                                         </StackPanel>
-                                        <TextBlock Text="{Binding Text}" FontSize="13" TextWrapping="Wrap" Margin="0,2,0,0" />
+                                        <TextBlock Text="{Binding Text}" FontSize="13" TextWrapping="Wrap" Margin="0,2,0,0"
+                                                   Visibility="{Binding IsPlainText, Converter={StaticResource BoolToVis}}" />
+
+                                        <!-- Вложение: превью изображения, карточка файла, прогресс -->
+                                        <StackPanel Visibility="{Binding IsFile, Converter={StaticResource BoolToVis}}"
+                                                    Margin="0,4,0,0" MaxWidth="440">
+                                            <Image Source="{Binding Preview}" MaxWidth="320" MaxHeight="240"
+                                                   HorizontalAlignment="Left" Stretch="Uniform" Margin="0,0,0,6"
+                                                   Visibility="{Binding HasPreview, Converter={StaticResource BoolToVis}}" />
+                                            <Border Background="#FFFFFF" BorderBrush="#D1D5DB" BorderThickness="1"
+                                                    CornerRadius="6" Padding="8,6">
+                                                <Grid>
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="*" />
+                                                        <ColumnDefinition Width="Auto" />
+                                                    </Grid.ColumnDefinitions>
+                                                    <StackPanel>
+                                                        <TextBlock Text="{Binding AttachmentName}" FontSize="13" FontWeight="SemiBold"
+                                                                   TextTrimming="CharacterEllipsis" MaxWidth="250" />
+                                                        <TextBlock Text="{Binding AttachmentSizeText}" FontSize="11" Foreground="#6B7280" />
+                                                    </StackPanel>
+                                                    <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Margin="8,0,0,0">
+                                                        <Button Content="{Binding [attach.download], Source={x:Static services:LocalizationService.Instance}}"
+                                                                Command="{Binding DataContext.DownloadAttachmentCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                                CommandParameter="{Binding}" IsEnabled="{Binding CanDownload}"
+                                                                Visibility="{Binding CanDownload, Converter={StaticResource BoolToVis}}"
+                                                                Padding="8,3" FontSize="11" />
+                                                        <Button Content="{Binding [attach.open], Source={x:Static services:LocalizationService.Instance}}"
+                                                                Command="{Binding DataContext.OpenLocalFileCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                                CommandParameter="{Binding}"
+                                                                Visibility="{Binding HasLocalFile, Converter={StaticResource BoolToVis}}"
+                                                                Padding="8,3" FontSize="11" />
+                                                    </StackPanel>
+                                                </Grid>
+                                            </Border>
+                                            <TextBlock Text="{Binding AttachmentCaption}" FontSize="12" TextWrapping="Wrap" Margin="0,4,0,0"
+                                                       Visibility="{Binding HasAttachmentCaption, Converter={StaticResource BoolToVis}}" />
+                                            <ProgressBar Height="4" Minimum="0" Maximum="100" Value="{Binding ProgressPercent}"
+                                                         Margin="0,5,0,0" BorderThickness="0"
+                                                         Visibility="{Binding HasProgress, Converter={StaticResource BoolToVis}}" />
+                                            <TextBlock Text="{Binding ProgressLabel}" FontSize="10" Foreground="#6B7280"
+                                                       Visibility="{Binding HasProgress, Converter={StaticResource BoolToVis}}" />
+                                        </StackPanel>
+
                                         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,2,0,0">
                                             <TextBlock Text="{Binding PendingText}" FontSize="10" Foreground="#6B7280"
                                                        Visibility="{Binding HasPendingText, Converter={StaticResource BoolToVis}}" />
@@ -162,15 +206,20 @@
             <!-- Ввод сообщения -->
             <Grid Grid.Row="4" Margin="12,0,12,12">
                 <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
-                <TextBox x:Name="DraftBox" Text="{Binding Draft, UpdateSourceTrigger=PropertyChanged}"
+                <Button Grid.Column="0" Content="{Binding [attach.attach], Source={x:Static services:LocalizationService.Instance}}"
+                        Command="{Binding AttachFilesCommand}" IsEnabled="{Binding HasSelectedGroup}"
+                        Margin="0,0,8,0" Padding="8,4" FontSize="12"
+                        ToolTip="{Binding [attach.attach], Source={x:Static services:LocalizationService.Instance}}" />
+                <TextBox Grid.Column="1" x:Name="DraftBox" Text="{Binding Draft, UpdateSourceTrigger=PropertyChanged}"
                          IsEnabled="{Binding HasSelectedGroup}"
-                         KeyDown="OnDraftKeyDown"
+                         KeyDown="OnDraftKeyDown" PreviewKeyDown="OnDraftPreviewKeyDown"
                          MinHeight="34" VerticalContentAlignment="Center" FontSize="13"
                          ToolTip="{Binding [main.message_placeholder], Source={x:Static services:LocalizationService.Instance}}" />
-                <Button Grid.Column="1" Content="{Binding [main.send], Source={x:Static services:LocalizationService.Instance}}"
+                <Button Grid.Column="2" Content="{Binding [main.send], Source={x:Static services:LocalizationService.Instance}}"
                         Command="{Binding SendCommand}" IsEnabled="{Binding HasSelectedGroup}" Margin="8,0,0,0" />
             </Grid>
         </Grid>

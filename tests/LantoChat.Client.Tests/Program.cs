@@ -1,3 +1,4 @@
+using System.IO;
 using System.Text.Json;
 using LantoChat.Client.Services;
 using LantoChat.Shared;
@@ -64,11 +65,13 @@ var errorForA = new TaskCompletionSource<string>(TaskCreationOptions.RunContinua
 
 wsA.Connected += () => connectedA = true;
 wsU.Connected += () => connectedU = true;
+var fileMessageForU = new TaskCompletionSource<MessageDto>(TaskCreationOptions.RunContinuationsAsynchronously);
 wsU.MessageReceived += (type, root) =>
 {
     if (type != WsMessageTypes.MessageNew) return;
     var dto = root.GetProperty("message").Deserialize<MessageDto>(JsonDefaults.Options);
     if (dto is not null && dto.Text == "Привет из теста клиента") messageNewForU.TrySetResult(dto);
+    if (dto is not null && dto.Kind == "file") fileMessageForU.TrySetResult(dto);
 };
 wsA.MessageReceived += (type, root) =>
 {
@@ -122,6 +125,52 @@ var reconnected = false;
 wsA.Connected += () => reconnected = true;
 await wsA.StartAsync(apiA.WebSocketUrl, apiA.Token!);
 Check("8. reconnect", await WaitUntilAsync(() => reconnected, 10000));
+
+// 9. Вложения: загрузка файла чанками, message_new получателю, скачивание с проверкой SHA-256
+var attA = new AttachmentService(apiA);
+var attU = new AttachmentService(apiU);
+var tmpDir = Path.Combine(Path.GetTempPath(), "lanto_att_test");
+Directory.CreateDirectory(tmpDir);
+var filePath = Path.Combine(tmpDir, "test-file.bin");
+var payload = new byte[1_200_000];
+new Random(42).NextBytes(payload);
+await File.WriteAllBytesAsync(filePath, payload);
+
+var uploadProgressSeen = 0L;
+var uploaded = await attA.UploadAsync(general.Id, filePath, "подпись к файлу", "att-client-1",
+    (done, total) => { uploadProgressSeen = done; });
+Check("9. upload file (3 chunks) -> message kind=file", uploaded.Kind == "file" && uploaded.Attachment?.Id > 0,
+    $"attId={uploaded.Attachment?.Id} text={uploaded.Text}");
+Check("9. upload progress reached size", uploadProgressSeen == payload.Length, uploadProgressSeen.ToString());
+
+var fileMsg = await Task.WhenAny(fileMessageForU.Task, Task.Delay(8000)) == fileMessageForU.Task ? fileMessageForU.Task.Result : null;
+Check("9. file message_new delivered to user", fileMsg?.Attachment?.FileName == "test-file.bin" && fileMsg.Attachment.Size == payload.Length,
+    fileMsg?.Attachment?.FileName ?? "timeout");
+
+var downloaded = await attU.DownloadAsync(fileMsg!.Attachment!);
+var shaOrig = await ApiClient.ComputeSha256Async(filePath);
+var shaDown = await ApiClient.ComputeSha256Async(downloaded);
+Check("9. download to Downloads\\LantoChat with valid SHA-256",
+    downloaded.StartsWith(ClientPaths.Downloads, StringComparison.OrdinalIgnoreCase) && shaOrig == shaDown, downloaded);
+File.Delete(downloaded);
+
+// 10. Докачка скачивания: .part с первыми 100000 байт -> Range-запрос -> итог совпадает
+var partPath = Path.Combine(tmpDir, "resume.bin.part");
+await File.WriteAllBytesAsync(partPath, payload.Take(100_000).ToArray());
+await apiU.DownloadAttachmentAsync(fileMsg.Attachment!.Id, partPath, payload.Length, shaOrig);
+var shaResumed = await ApiClient.ComputeSha256Async(partPath);
+Check("10. resume download via Range", shaResumed == shaOrig);
+File.Delete(partPath);
+
+// 11. Папка упаковывается в zip и отправляется с признаком IsDirectory
+var folderPath = Path.Combine(tmpDir, "mydir");
+Directory.CreateDirectory(folderPath);
+await File.WriteAllTextAsync(Path.Combine(folderPath, "a.txt"), "hello folder");
+var folderMsg = await attA.UploadAsync(general.Id, folderPath, null, "att-client-2");
+Check("11. upload folder as zip", folderMsg.Attachment?.FileName == "mydir.zip" && folderMsg.Attachment.IsDirectory,
+    folderMsg.Attachment?.FileName ?? "none");
+
+try { Directory.Delete(tmpDir, recursive: true); } catch { }
 
 await wsA.StopAsync();
 await wsU.StopAsync();
