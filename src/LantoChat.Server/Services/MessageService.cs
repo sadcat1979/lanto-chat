@@ -17,14 +17,16 @@ public sealed class MessageService
     private readonly UserRepository _users;
     private readonly ReceiptService _receipts;
     private readonly ReactionService _reactions;
+    private readonly AttachmentRepository _attachments;
 
-    public MessageService(MessageRepository messages, GroupRepository groups, UserRepository users, ReceiptService receipts, ReactionService reactions)
+    public MessageService(MessageRepository messages, GroupRepository groups, UserRepository users, ReceiptService receipts, ReactionService reactions, AttachmentRepository attachments)
     {
         _messages = messages;
         _groups = groups;
         _users = users;
         _receipts = receipts;
         _reactions = reactions;
+        _attachments = attachments;
     }
 
     /// <summary>Отправить текстовое сообщение в группу.</summary>
@@ -117,6 +119,13 @@ public sealed class MessageService
         {
             var user = await _users.GetByIdAsync(userId, ct).ConfigureAwait(false);
             dto.UserName = user?.DisplayName ?? user?.Username;
+        }
+
+        // Вложение файлового сообщения.
+        if (row.AttachmentId is long attachmentId)
+        {
+            var attachment = await _attachments.GetByIdAsync(attachmentId, ct).ConfigureAwait(false);
+            if (attachment is not null) dto.Attachment = DtoMapper.ToDto(attachment);
         }
 
         // Статусы доставки/прочтения и реакции (у системных событий их нет).

@@ -28,6 +28,16 @@ public static class DtoMapper
         MemberCount = memberCount
     };
 
+    /// <summary>Вложение БД → AttachmentDto.</summary>
+    public static AttachmentDto ToDto(AttachmentRow row) => new()
+    {
+        Id = row.Id,
+        FileName = row.FileName,
+        Size = row.Size,
+        Sha256 = row.Sha256,
+        IsDirectory = row.IsDirectory
+    };
+
     /// <summary>Группа из агрегированного списка → GroupDto.</summary>
     public static GroupDto ToDto(GroupListRow row) => new()
     {

@@ -84,6 +84,9 @@ public static class ErrorKeys
     public const string MessageNotFound = "message.not_found";
     public const string AttachmentNotFound = "attachment.not_found";
     public const string FileIntegrityFailed = "file.integrity_failed";
+    public const string FileTooLarge = "file.too_large";
+    public const string UploadNotFound = "upload.not_found";
+    public const string UploadIncomplete = "upload.incomplete";
     public const string SessionNotFound = "session.not_found";
     public const string SessionTerminated = "session.terminated";
     public const string SessionLimitReached = "session.limit_reached";

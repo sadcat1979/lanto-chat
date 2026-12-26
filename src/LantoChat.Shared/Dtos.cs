@@ -122,6 +122,50 @@ public sealed class ReactionGroupDto
     public List<long> UserIds { get; set; } = new();
 }
 
+/// <summary>Начало чанкованной загрузки файла: POST /api/files/uploads.</summary>
+public sealed class UploadStartRequest
+{
+    public long GroupId { get; set; }
+    public string FileName { get; set; } = "";
+    public long Size { get; set; }
+    /// <summary>Ожидаемый SHA-256 файла (64 hex-символа, нижний регистр).</summary>
+    public string Sha256 { get; set; } = "";
+    /// <summary>true — вложение является архивом папки (клиент упаковывает папки в zip).</summary>
+    public bool IsDirectory { get; set; }
+    /// <summary>Необязательная подпись к файлу.</summary>
+    public string? Text { get; set; }
+    public string? ClientMessageId { get; set; }
+}
+
+/// <summary>Ответ на начало загрузки: идентификатор, размер чанка и уже принятые байты (для докачки).</summary>
+public sealed class UploadStartResponse
+{
+    public string UploadId { get; set; } = "";
+    public int ChunkSize { get; set; }
+    public long ReceivedBytes { get; set; }
+    /// <summary>Индексы чанков, уже принятых сервером (для докачки после обрыва).</summary>
+    public List<int> ReceivedChunks { get; set; } = new();
+}
+
+/// <summary>Статус загрузки: какие чанки уже приняты.</summary>
+public sealed class UploadStatusResponse
+{
+    public string UploadId { get; set; } = "";
+    public string FileName { get; set; } = "";
+    public long Size { get; set; }
+    public int ChunkSize { get; set; }
+    public long ReceivedBytes { get; set; }
+    public List<int> ReceivedChunks { get; set; } = new();
+}
+
+/// <summary>Ответ на приём чанка.</summary>
+public sealed class UploadChunkResponse
+{
+    public string UploadId { get; set; } = "";
+    public int Index { get; set; }
+    public long ReceivedBytes { get; set; }
+}
+
 /// <summary>Ответ истории сообщений группы (пагинация по beforeId).</summary>
 public sealed class HistoryResponse
 {

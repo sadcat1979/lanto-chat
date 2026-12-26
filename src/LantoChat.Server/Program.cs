@@ -88,6 +88,7 @@ try
     builder.Services.AddSingleton<ReceiptRepository>();
     builder.Services.AddSingleton<ReactionRepository>();
     builder.Services.AddSingleton<SessionRepository>();
+    builder.Services.AddSingleton<AttachmentRepository>();
     builder.Services.AddSingleton<PasswordHasher>();
     builder.Services.AddSingleton<TokenService>();
     builder.Services.AddSingleton<AuthService>();
@@ -97,6 +98,7 @@ try
     builder.Services.AddSingleton<ConnectionManager>();
     builder.Services.AddSingleton<SessionService>();
     builder.Services.AddSingleton<SessionSyncService>();
+    builder.Services.AddSingleton<FileStorageService>();
     builder.Services.AddSingleton<ChatWebSocketHandler>();
     builder.Services.AddSingleton<GroupService>();
     builder.Services.AddHostedService<PresenceMonitorService>();
@@ -125,6 +127,9 @@ try
     // Каталоги данных создаём заранее.
     Directory.CreateDirectory(ResolvePath(config.Files.StoragePath));
     Directory.CreateDirectory(ResolvePath(config.Updates.Path));
+
+    // Незавершённые загрузки прошлого запуска недокачиваемы (состояние в памяти потеряно) — удаляем.
+    app.Services.GetRequiredService<FileStorageService>().CleanupStaleUploads();
 
     // Системная группа "general" должна существовать до первого запроса.
     await app.Services.GetRequiredService<GroupService>().EnsureSystemGroupAsync();
