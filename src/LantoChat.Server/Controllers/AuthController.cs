@@ -14,11 +14,13 @@ public sealed class AuthController : ControllerBase
 {
     private readonly AuthService _auth;
     private readonly UserRepository _users;
+    private readonly SessionService _sessions;
 
-    public AuthController(AuthService auth, UserRepository users)
+    public AuthController(AuthService auth, UserRepository users, SessionService sessions)
     {
         _auth = auth;
         _users = users;
+        _sessions = sessions;
     }
 
     /// <summary>Регистрация. Первый зарегистрированный пользователь получает роль admin.</summary>
@@ -65,6 +67,8 @@ public sealed class AuthController : ControllerBase
     {
         var user = await _users.GetByIdAsync(User.GetUserId(), ct);
         if (user is null) return ApiResults.Unauthorized(ErrorKeys.Unauthorized);
-        return Ok(DtoMapper.ToDto(user));
+        var presence = await _sessions.GetPresenceAsync(user.Id, ct);
+        var activeSessions = await _sessions.GetActiveSessionCountAsync(user.Id, ct);
+        return Ok(DtoMapper.ToDto(user, presence, activeSessions));
     }
 }

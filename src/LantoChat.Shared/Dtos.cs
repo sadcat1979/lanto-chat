@@ -86,6 +86,15 @@ public sealed class AckRequest
     public string? Status { get; set; }
 }
 
+/// <summary>WS-сообщение клиента hello: данные машины для сессии (handshake после welcome).</summary>
+public sealed class HelloRequest
+{
+    public string? ComputerName { get; set; }
+    public string? OsVersion { get; set; }
+    public string? ClientVersion { get; set; }
+    public string? Locale { get; set; }
+}
+
 /// <summary>WS-сообщение клиента reaction_toggle: поставить/снять/заменить реакцию.</summary>
 public sealed class ReactionToggleRequest
 {

@@ -18,14 +18,16 @@ public sealed class GroupService
     private readonly UserRepository _users;
     private readonly MessageService _messages;
     private readonly ConnectionManager _connections;
+    private readonly SessionService _sessions;
     private readonly ILogger<GroupService> _logger;
 
-    public GroupService(GroupRepository groups, UserRepository users, MessageService messages, ConnectionManager connections, ILogger<GroupService> logger)
+    public GroupService(GroupRepository groups, UserRepository users, MessageService messages, ConnectionManager connections, SessionService sessions, ILogger<GroupService> logger)
     {
         _groups = groups;
         _users = users;
         _messages = messages;
         _connections = connections;
+        _sessions = sessions;
         _logger = logger;
     }
 
@@ -56,11 +58,21 @@ public sealed class GroupService
         await _groups.AddMemberAsync(systemGroupId, userId, TimeUtil.NowIso(), ct);
     }
 
-    /// <summary>Список групп пользователя (системная всегда первая).</summary>
+    /// <summary>Список групп пользователя (системная всегда первая) с числом участников онлайн.</summary>
     public async Task<List<GroupDto>> ListForUserAsync(long userId, CancellationToken ct = default)
     {
         var rows = await _groups.ListForUserAsync(userId, ct);
-        return rows.Select(DtoMapper.ToDto).ToList();
+        var online = await _sessions.GetOnlineUserIdsAsync(ct);
+
+        var result = new List<GroupDto>(rows.Count);
+        foreach (var row in rows)
+        {
+            var dto = DtoMapper.ToDto(row);
+            var memberIds = await _groups.GetMemberIdsAsync(row.Id, ct);
+            dto.OnlineCount = memberIds.Count(online.Contains);
+            result.Add(dto);
+        }
+        return result;
     }
 
     /// <summary>Получить группу по идентификатору (с проверкой существования).</summary>

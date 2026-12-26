@@ -7,22 +7,34 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace LantoChat.Server.Controllers;
 
-/// <summary>Пользователи: список и данные текущего пользователя.</summary>
+/// <summary>Пользователи: список и данные текущего пользователя (с presence и числом активных сессий).</summary>
 [ApiController]
 [Route("api/users")]
 [Authorize]
 public sealed class UsersController : ControllerBase
 {
     private readonly UserRepository _users;
+    private readonly SessionService _sessions;
 
-    public UsersController(UserRepository users) => _users = users;
+    public UsersController(UserRepository users, SessionService sessions)
+    {
+        _users = users;
+        _sessions = sessions;
+    }
 
     /// <summary>Список всех пользователей.</summary>
     [HttpGet]
     public async Task<IActionResult> List(CancellationToken ct)
     {
         var rows = await _users.ListAsync(ct);
-        return Ok(rows.Select(r => DtoMapper.ToDto(r)).ToList());
+        var result = new List<UserDto>(rows.Count);
+        foreach (var row in rows)
+        {
+            var presence = await _sessions.GetPresenceAsync(row.Id, ct);
+            var activeSessions = await _sessions.GetActiveSessionCountAsync(row.Id, ct);
+            result.Add(DtoMapper.ToDto(row, presence, activeSessions));
+        }
+        return Ok(result);
     }
 
     /// <summary>Текущий пользователь.</summary>
@@ -31,7 +43,9 @@ public sealed class UsersController : ControllerBase
     {
         var user = await _users.GetByIdAsync(User.GetUserId(), ct);
         if (user is null) return ApiResults.Unauthorized(ErrorKeys.Unauthorized);
-        return Ok(DtoMapper.ToDto(user));
+        var presence = await _sessions.GetPresenceAsync(user.Id, ct);
+        var activeSessions = await _sessions.GetActiveSessionCountAsync(user.Id, ct);
+        return Ok(DtoMapper.ToDto(user, presence, activeSessions));
     }
 
     /// <summary>Пользователь по идентификатору.</summary>
@@ -40,6 +54,8 @@ public sealed class UsersController : ControllerBase
     {
         var user = await _users.GetByIdAsync(id, ct);
         if (user is null) return ApiResults.NotFound(ErrorKeys.UserNotFound);
-        return Ok(DtoMapper.ToDto(user));
+        var presence = await _sessions.GetPresenceAsync(user.Id, ct);
+        var activeSessions = await _sessions.GetActiveSessionCountAsync(user.Id, ct);
+        return Ok(DtoMapper.ToDto(user, presence, activeSessions));
     }
 }

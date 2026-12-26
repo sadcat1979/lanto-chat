@@ -22,15 +22,17 @@ public sealed class ChatWebSocketHandler
     private readonly MessageService _messages;
     private readonly ReceiptService _receipts;
     private readonly ReactionService _reactions;
+    private readonly SessionService _sessions;
     private readonly ILogger<ChatWebSocketHandler> _logger;
 
-    public ChatWebSocketHandler(ConnectionManager connections, TokenService tokens, MessageService messages, ReceiptService receipts, ReactionService reactions, ILogger<ChatWebSocketHandler> logger)
+    public ChatWebSocketHandler(ConnectionManager connections, TokenService tokens, MessageService messages, ReceiptService receipts, ReactionService reactions, SessionService sessions, ILogger<ChatWebSocketHandler> logger)
     {
         _connections = connections;
         _tokens = tokens;
         _messages = messages;
         _receipts = receipts;
         _reactions = reactions;
+        _sessions = sessions;
         _logger = logger;
     }
 
@@ -58,20 +60,39 @@ public sealed class ChatWebSocketHandler
         using var socket = await context.WebSockets.AcceptWebSocketAsync().ConfigureAwait(false);
         var connection = new ClientConnection(Guid.NewGuid(), user.Id, user.Username, socket)
         {
+            // IP-адрес берётся из сокета на сервере, а не из данных клиента.
             RemoteIp = context.Connection.RemoteIpAddress?.ToString()
         };
 
+        // Создаём серверную сессию; при превышении max_sessions_per_user подключение отклоняется.
+        var session = await _sessions.ConnectAsync(connection, user, context.RequestAborted).ConfigureAwait(false);
+        if (session is null)
+        {
+            await connection.TrySendAsync(JsonDefaults.Serialize(new { type = WsMessageTypes.Error, error = ErrorKeys.SessionLimitReached })).ConfigureAwait(false);
+            try
+            {
+                await connection.Socket.CloseAsync(WebSocketCloseStatus.PolicyViolation, "session limit reached", CancellationToken.None).ConfigureAwait(false);
+            }
+            catch
+            {
+                // Сокет мог закрыться сам.
+            }
+            connection.Dispose();
+            return;
+        }
+
         _connections.Add(connection);
-        _logger.LogInformation("WS подключён: пользователь {Username} (id={UserId}), соединение {ConnId}", user.Username, user.Id, connection.Id);
+        _logger.LogInformation("WS подключён: пользователь {Username} (id={UserId}), сессия {SessionId}", user.Username, user.Id, session.Id);
 
         try
         {
-            // Приветствие: клиент узнаёт свой id, id соединения и версию протокола.
+            // Приветствие: клиент узнаёт свой id, идентификатор сессии и версию протокола.
             await connection.TrySendAsync(JsonDefaults.Serialize(new
             {
                 type = WsMessageTypes.Welcome,
                 userId = user.Id,
                 username = user.Username,
+                sessionId = session.Id,
                 connectionId = connection.Id,
                 serverTime = TimeUtil.NowIso(),
                 protocolVersion = Protocol.Version
@@ -90,7 +111,8 @@ public sealed class ChatWebSocketHandler
         finally
         {
             _connections.Remove(connection);
-            _logger.LogInformation("WS отключён: пользователь {Username}, соединение {ConnId}", user.Username, connection.Id);
+            await _sessions.DisconnectAsync(connection.SessionId, connection.UserId, CancellationToken.None).ConfigureAwait(false);
+            _logger.LogInformation("WS отключён: пользователь {Username}, сессия {SessionId}", user.Username, connection.SessionId);
         }
     }
 
@@ -161,7 +183,16 @@ public sealed class ChatWebSocketHandler
                 await HandleReactionToggleAsync(connection, json, ct).ConfigureAwait(false);
                 break;
 
-            // heartbeat, cleanup_report обрабатываются на этапах 6 и 11.
+            case WsMessageTypes.Hello:
+                var hello = JsonDefaults.Deserialize<HelloRequest>(json);
+                if (hello is not null) await _sessions.HandleHelloAsync(connection, hello, ct).ConfigureAwait(false);
+                break;
+
+            case WsMessageTypes.Heartbeat:
+                await _sessions.HeartbeatAsync(connection, ct).ConfigureAwait(false);
+                break;
+
+            // cleanup_report обрабатывается на этапе 11.
             default:
                 _logger.LogDebug("Неизвестный тип WS-сообщения {Type} от {Username}", type, connection.Username);
                 break;

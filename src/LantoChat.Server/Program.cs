@@ -87,6 +87,7 @@ try
     builder.Services.AddSingleton<MessageRepository>();
     builder.Services.AddSingleton<ReceiptRepository>();
     builder.Services.AddSingleton<ReactionRepository>();
+    builder.Services.AddSingleton<SessionRepository>();
     builder.Services.AddSingleton<PasswordHasher>();
     builder.Services.AddSingleton<TokenService>();
     builder.Services.AddSingleton<AuthService>();
@@ -94,8 +95,10 @@ try
     builder.Services.AddSingleton<ReactionService>();
     builder.Services.AddSingleton<MessageService>();
     builder.Services.AddSingleton<ConnectionManager>();
+    builder.Services.AddSingleton<SessionService>();
     builder.Services.AddSingleton<ChatWebSocketHandler>();
     builder.Services.AddSingleton<GroupService>();
+    builder.Services.AddHostedService<PresenceMonitorService>();
 
     // Контроллеры REST API с едиными JSON-настройками.
     // Null-поля (например, name = null у системной группы) передаются явно.
@@ -124,6 +127,9 @@ try
 
     // Системная группа "general" должна существовать до первого запроса.
     await app.Services.GetRequiredService<GroupService>().EnsureSystemGroupAsync();
+
+    // После перезапуска сервера живых сессий нет — прошлые помечаем неактивными.
+    await app.Services.GetRequiredService<SessionService>().DeactivateAllOnStartupAsync();
 
     // Конвейер обработки запросов.
     app.UseMiddleware<ExceptionHandlingMiddleware>();

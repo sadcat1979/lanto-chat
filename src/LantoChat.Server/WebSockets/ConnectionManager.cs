@@ -31,6 +31,17 @@ public sealed class ConnectionManager
     public List<ClientConnection> GetUserConnections(long userId) =>
         _connections.Values.Where(c => c.UserId == userId).ToList();
 
+    /// <summary>Найти активное соединение по идентификатору серверной сессии.</summary>
+    public ClientConnection? FindBySessionId(string sessionId) =>
+        _connections.Values.FirstOrDefault(c => c.SessionId == sessionId);
+
+    /// <summary>Отправить сообщение всем активным соединениям (presence_changed, session_connected/disconnected).</summary>
+    public async Task BroadcastAsync(string payload)
+    {
+        foreach (var connection in _connections.Values)
+            await connection.TrySendAsync(payload).ConfigureAwait(false);
+    }
+
     /// <summary>Отправить сообщение во все сессии пользователя.</summary>
     public async Task SendToUserAsync(long userId, string payload)
     {
