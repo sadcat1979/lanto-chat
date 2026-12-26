@@ -1,3 +1,4 @@
+using System.Collections.ObjectModel;
 using System.Globalization;
 using System.IO;
 using System.Windows.Media;
@@ -76,6 +77,15 @@ public sealed partial class MessageItemViewModel : ObservableObject
 
     /// <summary>Исходный DTO (нужен следующим этапам: вложения, реакции).</summary>
     public MessageDto? Dto { get; private set; }
+
+    /// <summary>«Пилюли» реакций под сообщением (в порядке первого появления).</summary>
+    public ObservableCollection<ReactionPillViewModel> Reactions { get; } = new();
+
+    /// <summary>Есть ли у сообщения реакции (показывать строку пилюль).</summary>
+    public bool HasReactions => Reactions.Count > 0;
+
+    /// <summary>Можно ставить реакции (сообщение подтверждено сервером и не системное).</summary>
+    public bool CanReact => Id > 0 && !IsSystem;
 
     /// <summary>Символ статуса: ✓ (отправлено) или ✓✓ (доставлено/прочитано).</summary>
     public string StatusGlyph => Status switch
@@ -168,6 +178,39 @@ public sealed partial class MessageItemViewModel : ObservableObject
 
         RaiseStatusChanged();
         RaiseAttachmentChanged();
+        OnPropertyChanged(nameof(CanReact));
+
+        if (dto.Reactions is not null) ApplyReactions(dto.Reactions);
+    }
+
+    /// <summary>
+    /// Применить список реакций из DTO сообщения (история): Emoji, Count, Mine.
+    /// </summary>
+    public void ApplyReactions(IEnumerable<ReactionDto> reactions)
+    {
+        Reactions.Clear();
+        foreach (var reaction in reactions)
+        {
+            if (reaction.Count <= 0 || string.IsNullOrEmpty(reaction.Emoji)) continue;
+            Reactions.Add(new ReactionPillViewModel(Id, reaction.Emoji, reaction.Count, reaction.Mine));
+        }
+        OnPropertyChanged(nameof(HasReactions));
+    }
+
+    /// <summary>
+    /// Применить реакции из события reaction_changed: Emoji + список userIds;
+    /// «моя» реакция определяется по текущему пользователю.
+    /// </summary>
+    public void ApplyReactions(IEnumerable<ReactionGroupDto> reactions)
+    {
+        Reactions.Clear();
+        foreach (var group in reactions)
+        {
+            if (group.Count <= 0 || string.IsNullOrEmpty(group.Emoji)) continue;
+            var mine = group.UserIds?.Contains(_currentUserId) ?? false;
+            Reactions.Add(new ReactionPillViewModel(Id, group.Emoji, group.Count, mine));
+        }
+        OnPropertyChanged(nameof(HasReactions));
     }
 
     /// <summary>Обновить статус сообщения (message_status_changed).</summary>
@@ -197,6 +240,7 @@ public sealed partial class MessageItemViewModel : ObservableObject
         }
         OnPropertyChanged(nameof(PendingText));
         OnPropertyChanged(nameof(AttachmentSizeText));
+        foreach (var pill in Reactions) pill.RefreshLocalization();
     }
 
     // ---------- Прогресс и локальный файл ----------

@@ -374,4 +374,13 @@
   <data name="emoji.picker" xml:space="preserve">
     <value>Эмодзи</value>
   </data>
+  <data name="reaction.tooltip" xml:space="preserve">
+    <value>Реакция {0} — {1}</value>
+  </data>
+  <data name="reaction.more" xml:space="preserve">
+    <value>Ещё эмодзи…</value>
+  </data>
+  <data name="reaction.quick" xml:space="preserve">
+    <value>Реакция</value>
+  </data>
 </root>

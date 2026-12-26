@@ -48,6 +48,9 @@ public sealed partial class MainViewModel : ObservableObject
     /// <summary>Чаты пользователя (системный — первым, как их отдаёт сервер).</summary>
     public ObservableCollection<GroupItemViewModel> Groups { get; } = new();
 
+    /// <summary>Быстрые реакции для контекстного меню сообщения (правый клик).</summary>
+    public static IReadOnlyList<string> QuickReactions { get; } = new[] { "👍", "❤️", "😄", "😮", "😢", "🙏" };
+
     /// <summary>Сообщения выбранного чата в хронологическом порядке.</summary>
     public ObservableCollection<MessageItemViewModel> Messages { get; } = new();
 
@@ -430,6 +433,36 @@ public sealed partial class MainViewModel : ObservableObject
         }
     }
 
+    // ---------- Реакции ----------
+
+    /// <summary>
+    /// Переключить реакцию на сообщении (клик по пилюле, быстрая реакция или выбор в панели).
+    /// Сервер вернёт reaction_changed всем участникам группы — тогда пилюли и обновятся.
+    /// </summary>
+    public async Task ToggleReactionAsync(MessageItemViewModel? message, string emoji)
+    {
+        if (message is null || !message.CanReact || string.IsNullOrEmpty(emoji)) return;
+        ErrorMessage = "";
+        try
+        {
+            await _ws.SendAsync(new { type = WsMessageTypes.ReactionToggle, messageId = message.Id, emoji })
+                .ConfigureAwait(false);
+        }
+        catch (Exception)
+        {
+            SetError(LocalizationService.TE(ErrorKeys.InternalError));
+        }
+    }
+
+    /// <summary>Клик по «пилюле» реакции: переключить ту же реакцию на сообщении.</summary>
+    [RelayCommand]
+    private Task ToggleReactionPillAsync(ReactionPillViewModel? pill)
+    {
+        if (pill is null) return Task.CompletedTask;
+        var message = Messages.FirstOrDefault(m => m.Id == pill.MessageId);
+        return ToggleReactionAsync(message, pill.Emoji);
+    }
+
     /// <summary>Открыть локальный файл вложения системным приложением.</summary>
     [RelayCommand]
     private void OpenLocalFile(MessageItemViewModel? message)
@@ -524,6 +557,15 @@ public sealed partial class MainViewModel : ObservableObject
                         var mid = midEl.GetInt64();
                         var status = stEl.GetString();
                         Post(() => ApplyStatus(mid, status));
+                    }
+                    break;
+
+                case WsMessageTypes.ReactionChanged:
+                    if (root.TryGetProperty("messageId", out var ridEl) && root.TryGetProperty("reactions", out var reactionsEl))
+                    {
+                        var rid = ridEl.GetInt64();
+                        var groups = reactionsEl.Deserialize<List<ReactionGroupDto>>(JsonDefaults.Options);
+                        if (groups is not null) Post(() => ApplyReactions(rid, groups));
                     }
                     break;
 
@@ -627,6 +669,13 @@ public sealed partial class MainViewModel : ObservableObject
     {
         var message = Messages.FirstOrDefault(m => m.Id == messageId);
         message?.ApplyStatus(status);
+    }
+
+    /// <summary>Обновить пилюли реакций сообщения по событию reaction_changed.</summary>
+    private void ApplyReactions(long messageId, List<ReactionGroupDto> reactions)
+    {
+        var message = Messages.FirstOrDefault(m => m.Id == messageId);
+        message?.ApplyReactions(reactions);
     }
 
     private void HandleWsError(string? errorKey, string? clientMessageId)

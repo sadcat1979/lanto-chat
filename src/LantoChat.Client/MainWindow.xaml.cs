@@ -1,7 +1,9 @@
 using System.Collections.Specialized;
 using System.IO;
 using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Input;
+using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using LantoChat.Client.Services;
 using LantoChat.Client.ViewModels;
@@ -117,6 +119,94 @@ public partial class MainWindow : Window
         DraftBox.SelectionStart = start + emoji.Length;
         DraftBox.SelectionLength = 0;
         DraftBox.Focus();
+    }
+
+    /// <summary>Сообщение, для которого открыта панель выбора реакции.</summary>
+    private MessageItemViewModel? _reactionTarget;
+
+    /// <summary>
+    /// Правый клик по сообщению: меню быстрых реакций (цветные эмодзи) и пункт «Ещё эмодзи…»
+    /// для выбора любой реакции из пикера.
+    /// </summary>
+    private void OnMessagesContextMenuOpening(object sender, ContextMenuEventArgs e)
+    {
+        if (DataContext is not MainViewModel vm) return;
+
+        var container = ItemsControl.ContainerFromElement(MessagesList, e.OriginalSource as DependencyObject) as ListBoxItem;
+        var message = container?.DataContext as MessageItemViewModel;
+        if (message is null || !message.CanReact)
+        {
+            e.Handled = true;
+            return;
+        }
+
+        var menu = new ContextMenu();
+
+        // Быстрые реакции: иконка-спрайт, клик — переключить реакцию.
+        foreach (var emoji in MainViewModel.QuickReactions)
+        {
+            var item = new MenuItem
+            {
+                Header = BuildMenuEmoji(emoji),
+                ToolTip = emoji,
+                Tag = emoji
+            };
+            var captured = emoji;
+            item.Click += (_, _) => _ = vm.ToggleReactionAsync(message, captured);
+            menu.Items.Add(item);
+        }
+
+        menu.Items.Add(new Separator());
+
+        // Полный пикер эмодзи для выбора произвольной реакции.
+        var more = new MenuItem
+        {
+            Header = LocalizationService.T("reaction.more"),
+            Icon = BuildMenuEmoji("😊")
+        };
+        more.Click += (_, _) => OpenReactionPicker(message);
+        menu.Items.Add(more);
+
+        menu.PlacementTarget = MessagesList;
+        menu.IsOpen = true;
+        e.Handled = true;
+    }
+
+    /// <summary>Открыть пикер эмодзи для выбора реакции на сообщении.</summary>
+    private void OpenReactionPicker(MessageItemViewModel message)
+    {
+        _reactionTarget = message;
+        ReactionPickerControl.Reload();
+        // Popup открываем после закрытия контекстного меню.
+        Dispatcher.BeginInvoke(new Action(() =>
+        {
+            ReactionPopup.IsOpen = false;
+            ReactionPopup.IsOpen = true;
+        }));
+    }
+
+    /// <summary>Эмодзи выбран в панели реакции: переключаем реакцию на целевом сообщении.</summary>
+    private void OnReactionEmojiSelected(string emoji)
+    {
+        ReactionPopup.IsOpen = false;
+        if (DataContext is MainViewModel vm && _reactionTarget is not null)
+            _ = vm.ToggleReactionAsync(_reactionTarget, emoji);
+        _reactionTarget = null;
+    }
+
+    /// <summary>Цветной спрайт эмодзи для пункта меню (запасной вариант — символ шрифтом).</summary>
+    private static FrameworkElement BuildMenuEmoji(string emoji)
+    {
+        var image = EmojiImageService.Get(emoji);
+        if (image is not null)
+            return new Image { Source = image, Width = 20, Height = 20, Stretch = Stretch.Uniform };
+
+        return new TextBlock
+        {
+            Text = emoji,
+            FontSize = 16,
+            FontFamily = new System.Windows.Media.FontFamily("Segoe UI Emoji")
+        };
     }
 
     /// <summary>Drag&amp;drop: принимаем только файлы и только при выбранном чате.</summary>

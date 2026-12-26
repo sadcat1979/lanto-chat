@@ -8,11 +8,15 @@ namespace LantoChat.Client.Controls;
 
 /// <summary>
 /// Пикер эмодзи: вкладки категорий (история недавних + 9 категорий из EmojiData),
-/// сетка кнопок-эмодзи. Используется в поле ввода и (на этапе 19) в панели реакций.
+/// сетка кнопок с цветными спрайтами Twemoji. Используется в поле ввода и в панели реакций.
 /// </summary>
 public partial class EmojiPicker : UserControl
 {
     private const int RecentIndex = -1;
+
+    /// <summary>Символ-иконка вкладки «Недавние» (часы).</summary>
+    private const string RecentIcon = "🕘";
+
     private int _selectedIndex = RecentIndex;
     private readonly List<Button> _tabButtons = new();
 
@@ -56,7 +60,7 @@ public partial class EmojiPicker : UserControl
         _tabButtons.Clear();
         TabsPanel.Children.Clear();
 
-        AddTab(RecentIndex, "🕘", LocalizationService.T("emoji.recent"));
+        AddTab(RecentIndex, RecentIcon, LocalizationService.T("emoji.recent"));
         for (var i = 0; i < EmojiData.Categories.Count; i++)
         {
             var category = EmojiData.Categories[i];
@@ -70,13 +74,11 @@ public partial class EmojiPicker : UserControl
     {
         var button = new Button
         {
-            Content = icon,
+            Content = CreateEmojiVisual(icon, 18),
             ToolTip = tooltip,
             Tag = index,
             Width = 34,
             Height = 30,
-            FontSize = 16,
-            FontFamily = new FontFamily("Segoe UI Emoji"),
             Background = Brushes.Transparent,
             BorderThickness = new Thickness(0),
             Cursor = System.Windows.Input.Cursors.Hand,
@@ -120,12 +122,10 @@ public partial class EmojiPicker : UserControl
     {
         var button = new Button
         {
-            Content = emoji,
+            Content = CreateEmojiVisual(emoji, 22),
             ToolTip = emoji,
             Width = 32,
             Height = 32,
-            FontSize = 18,
-            FontFamily = new FontFamily("Segoe UI Emoji"),
             Background = Brushes.Transparent,
             BorderThickness = new Thickness(0),
             Cursor = System.Windows.Input.Cursors.Hand,
@@ -138,5 +138,31 @@ public partial class EmojiPicker : UserControl
             await EmojiHistoryService.Instance.AddAsync(emoji).ConfigureAwait(false);
         };
         return button;
+    }
+
+    /// <summary>Цветной спрайт эмодзи; если спрайта нет — символ шрифтом Segoe UI Emoji.</summary>
+    private static FrameworkElement CreateEmojiVisual(string emoji, double size)
+    {
+        var image = EmojiImageService.Get(emoji);
+        if (image is not null)
+        {
+            return new Image
+            {
+                Source = image,
+                Width = size,
+                Height = size,
+                Stretch = Stretch.Uniform,
+                VerticalAlignment = VerticalAlignment.Center,
+                HorizontalAlignment = HorizontalAlignment.Center
+            };
+        }
+        return new TextBlock
+        {
+            Text = emoji,
+            FontSize = size - 2,
+            FontFamily = new FontFamily("Segoe UI Emoji"),
+            HorizontalAlignment = HorizontalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Center
+        };
     }
 }

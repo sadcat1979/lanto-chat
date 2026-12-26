@@ -4,10 +4,9 @@ using System.Windows.Data;
 
 namespace LantoChat.Client.Converters;
 
-/// <summary>bool → Visibility (с возможной инверсией).</summary>
+/// <summary>true → Visible, false → Collapsed (Invert — наоборот).</summary>
 public sealed class BoolToVisibilityConverter : IValueConverter
 {
-    /// <summary>true — инвертировать значение (true → Collapsed, false → Visible).</summary>
     public bool Invert { get; set; }
 
     public object Convert(object value, Type targetType, object parameter, CultureInfo culture)
@@ -21,7 +20,7 @@ public sealed class BoolToVisibilityConverter : IValueConverter
         throw new NotSupportedException();
 }
 
-/// <summary>bool → выравнивание: true (своё сообщение) → Right, false → Left.</summary>
+/// <summary>true → HorizontalAlignment.Right, false → Left.</summary>
 public sealed class BoolToAlignmentConverter : IValueConverter
 {
     public object Convert(object value, Type targetType, object parameter, CultureInfo culture) =>
@@ -30,3 +29,4 @@ public sealed class BoolToAlignmentConverter : IValueConverter
     public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture) =>
         throw new NotSupportedException();
 }
+

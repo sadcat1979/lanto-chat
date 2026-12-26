@@ -3,6 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:services="clr-namespace:LantoChat.Client.Services"
         xmlns:controls="clr-namespace:LantoChat.Client.Controls"
+        xmlns:helpers="clr-namespace:LantoChat.Client.Helpers"
         xmlns:vm="clr-namespace:LantoChat.Client.ViewModels"
         Title="{Binding Title}"
         Height="720" Width="1040" MinHeight="480" MinWidth="760"
@@ -78,6 +79,7 @@
             <Grid Grid.Row="1">
                 <ListBox x:Name="MessagesList" ItemsSource="{Binding Messages}"
                          BorderThickness="0" Background="#FFFFFF"
+                         ContextMenuOpening="OnMessagesContextMenuOpening"
                          ScrollViewer.CanContentScroll="True"
                          VirtualizingPanel.IsVirtualizing="True"
                          VirtualizingPanel.VirtualizationMode="Recycling"
@@ -119,7 +121,8 @@
                                             <TextBlock Text="{Binding Author}" FontSize="12" FontWeight="SemiBold" Foreground="#374151" />
                                             <TextBlock Text="{Binding Time}" FontSize="11" Foreground="#9CA3AF" Margin="8,0,0,0" />
                                         </StackPanel>
-                                        <TextBlock Text="{Binding Text}" FontSize="13" TextWrapping="Wrap" Margin="0,2,0,0"
+                                        <!-- Текст с цветными эмодзи (спрайты Twemoji) -->
+                                        <TextBlock helpers:EmojiText.Text="{Binding Text}" FontSize="13" TextWrapping="Wrap" Margin="0,2,0,0"
                                                    FontFamily="Segoe UI, Segoe UI Emoji"
                                                    Visibility="{Binding IsPlainText, Converter={StaticResource BoolToVis}}" />
 
@@ -163,6 +166,50 @@
                                             <TextBlock Text="{Binding ProgressLabel}" FontSize="10" Foreground="#6B7280"
                                                        Visibility="{Binding HasProgress, Converter={StaticResource BoolToVis}}" />
                                         </StackPanel>
+
+                                        <!-- Реакции: «пилюли» с цветными эмодзи -->
+                                        <ItemsControl ItemsSource="{Binding Reactions}" Margin="0,4,0,0"
+                                                      Visibility="{Binding HasReactions, Converter={StaticResource BoolToVis}}">
+                                            <ItemsControl.ItemsPanel>
+                                                <ItemsPanelTemplate>
+                                                    <WrapPanel Orientation="Horizontal" />
+                                                </ItemsPanelTemplate>
+                                            </ItemsControl.ItemsPanel>
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate DataType="{x:Type vm:ReactionPillViewModel}">
+                                                    <Button Margin="0,0,4,3" Padding="0" BorderThickness="0" Background="Transparent"
+                                                            Cursor="Hand" ToolTip="{Binding Tooltip}"
+                                                            Command="{Binding DataContext.ToggleReactionPillCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                            CommandParameter="{Binding}">
+                                                        <Border CornerRadius="10" Padding="6,2" BorderThickness="1">
+                                                            <Border.Style>
+                                                                <Style TargetType="Border">
+                                                                    <Setter Property="Background" Value="#EEF2FF" />
+                                                                    <Setter Property="BorderBrush" Value="#C7D2FE" />
+                                                                    <Style.Triggers>
+                                                                        <DataTrigger Binding="{Binding Mine}" Value="True">
+                                                                            <Setter Property="Background" Value="#DBEAFE" />
+                                                                            <Setter Property="BorderBrush" Value="#60A5FA" />
+                                                                        </DataTrigger>
+                                                                    </Style.Triggers>
+                                                                </Style>
+                                                            </Border.Style>
+                                                            <StackPanel Orientation="Horizontal">
+                                                                <Image Source="{Binding EmojiImage}"
+                                                                       Width="16" Height="16" VerticalAlignment="Center"
+                                                                       Visibility="{Binding HasEmojiImage, Converter={StaticResource BoolToVis}}" />
+                                                                <!-- Fallback: символ шрифтом, если для эмодзи нет цветного спрайта -->
+                                                                <TextBlock Text="{Binding Emoji}" FontSize="13"
+                                                                           FontFamily="Segoe UI Emoji" VerticalAlignment="Center"
+                                                                           Visibility="{Binding HasEmojiImage, Converter={StaticResource InverseBoolToVis}}" />
+                                                                <TextBlock Text="{Binding Count}" FontSize="11" Margin="4,0,0,0"
+                                                                           VerticalAlignment="Center" Foreground="#1F2937" />
+                                                            </StackPanel>
+                                                        </Border>
+                                                    </Button>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
 
                                         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,2,0,0">
                                             <TextBlock Text="{Binding PendingText}" FontSize="10" Foreground="#6B7280"
@@ -234,6 +281,12 @@
             <Popup x:Name="EmojiPopup" PlacementTarget="{Binding ElementName=EmojiButton}" Placement="Top"
                    StaysOpen="False" AllowsTransparency="True" PopupAnimation="Fade" VerticalOffset="-6">
                 <controls:EmojiPicker x:Name="EmojiPickerControl" EmojiSelected="OnEmojiSelected" />
+            </Popup>
+
+            <!-- Панель выбора реакции для сообщения (правый клик → «Ещё эмодзи…») -->
+            <Popup x:Name="ReactionPopup" Placement="Mouse" StaysOpen="False" AllowsTransparency="True"
+                   PopupAnimation="Fade" VerticalOffset="-6">
+                <controls:EmojiPicker x:Name="ReactionPickerControl" EmojiSelected="OnReactionEmojiSelected" />
             </Popup>
         </Grid>
     </Grid>
