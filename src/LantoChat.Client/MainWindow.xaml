@@ -26,7 +26,7 @@
                     <TextBlock Text="{Binding UserDisplayName}" FontSize="15" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
                     <TextBlock Text="{Binding ConnectionText}" FontSize="11" Foreground="#6B7280" Margin="0,2,0,0" />
                 </StackPanel>
-                <!-- Открыть окна профиля (сессии, очистка) и настроек -->
+                <!-- Открыть окна профиля (сессии, очистка), настроек и админ-панели -->
                 <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Top">
                     <Button Padding="8,3" FontSize="11"
                             AutomationProperties.AutomationId="OpenProfileButton"
@@ -36,6 +36,11 @@
                             AutomationProperties.AutomationId="SettingsButton"
                             Content="{Binding [tray.settings], Source={x:Static services:LocalizationService.Instance}}"
                             Click="OnSettingsClick" />
+                    <Button Padding="8,3" FontSize="11" Margin="6,0,0,0"
+                            AutomationProperties.AutomationId="AdminButton"
+                            Content="{Binding [admin.open], Source={x:Static services:LocalizationService.Instance}}"
+                            Visibility="{Binding IsAdmin, Converter={StaticResource BoolToVis}}"
+                            Click="OnAdminClick" />
                 </StackPanel>
             </Grid>
 

@@ -51,6 +51,12 @@ public partial class MainWindow : Window
         if (DataContext is MainViewModel vm) vm.RequestSettings();
     }
 
+    /// <summary>Кнопка «Администрирование» (только для роли admin): открыть админ-панель.</summary>
+    private void OnAdminClick(object sender, RoutedEventArgs e)
+    {
+        if (DataContext is MainViewModel vm) vm.RequestAdmin();
+    }
+
     /// <summary>
     /// Правый клик по участнику в шапке чата: контекстное меню «Открыть профиль».
     /// </summary>

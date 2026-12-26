@@ -122,6 +122,12 @@ public sealed partial class MainViewModel : ObservableObject
     /// <summary>Запрос открыть окно настроек (обрабатывается в App.xaml.cs).</summary>
     public event Action? SettingsRequested;
 
+    /// <summary>Запрос открыть админ-панель (обрабатывается в App.xaml.cs; только для роли admin).</summary>
+    public event Action? AdminRequested;
+
+    /// <summary>Текущий пользователь — администратор (показывать кнопку «Администрирование»).</summary>
+    public bool IsAdmin => _auth.Role == "admin";
+
     /// <summary>Запрос открыть профиль другого пользователя по его идентификатору.</summary>
     public event Action<long>? UserProfileRequested;
 
@@ -130,6 +136,9 @@ public sealed partial class MainViewModel : ObservableObject
 
     /// <summary>Запросить открытие окна настроек (кнопка «Настройки» и пункт меню трея).</summary>
     public void RequestSettings() => SettingsRequested?.Invoke();
+
+    /// <summary>Запросить открытие админ-панели (кнопка «Администрирование» в левой панели).</summary>
+    public void RequestAdmin() => AdminRequested?.Invoke();
 
     /// <summary>Запросить открытие профиля другого пользователя (правый клик по участнику в шапке).</summary>
     public void RequestUserProfile(long userId) => UserProfileRequested?.Invoke(userId);

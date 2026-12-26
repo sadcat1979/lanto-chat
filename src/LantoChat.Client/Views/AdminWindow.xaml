@@ -1,0 +1,440 @@
+<Window x:Class="LantoChat.Client.Views.AdminWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:services="clr-namespace:LantoChat.Client.Services"
+        xmlns:vm="clr-namespace:LantoChat.Client.ViewModels"
+        Title="{Binding [admin.title], Source={x:Static services:LocalizationService.Instance}}"
+        Width="940" Height="660" MinWidth="760" MinHeight="480"
+        Background="#FFFFFF"
+        WindowStartupLocation="CenterOwner"
+        AutomationProperties.AutomationId="AdminWindow">
+    <DockPanel Margin="12">
+        <!-- Верхняя панель: обновление всех данных + статус действия -->
+        <Grid DockPanel.Dock="Top" Margin="0,0,0,8">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+            <Button x:Name="RefreshButton" Padding="14,4"
+                    AutomationProperties.AutomationId="AdminRefreshButton"
+                    Content="{Binding [admin.refresh], Source={x:Static services:LocalizationService.Instance}}"
+                    Command="{Binding LoadCommand}" />
+            <TextBlock Grid.Column="1" Text="{Binding StatusText}" Margin="12,0,0,0"
+                       VerticalAlignment="Center" Foreground="#16A34A" FontSize="12" TextWrapping="Wrap"
+                       AutomationProperties.AutomationId="AdminStatusText"
+                       Visibility="{Binding HasStatus, Converter={StaticResource BoolToVis}}" />
+        </Grid>
+
+        <TabControl>
+            <!-- ==================== Группы ==================== -->
+            <TabItem AutomationProperties.AutomationId="AdminTabGroups"
+                     Header="{Binding [admin.tab.groups], Source={x:Static services:LocalizationService.Instance}}">
+                <Grid Margin="10">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="3*" />
+                        <ColumnDefinition Width="16" />
+                        <ColumnDefinition Width="2*" />
+                    </Grid.ColumnDefinitions>
+
+                    <!-- Слева: создание/переименование/удаление и список групп -->
+                    <DockPanel Grid.Column="0">
+                        <StackPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+                            <TextBox x:Name="GroupNameBox"
+                                     AutomationProperties.AutomationId="AdminGroupNameBox"
+                                     Text="{Binding NewGroupName, UpdateSourceTrigger=PropertyChanged}"
+                                     MinHeight="28" VerticalContentAlignment="Center" Padding="4,2"
+                                     ToolTip="{Binding [admin.groups.new_name], Source={x:Static services:LocalizationService.Instance}}" />
+                            <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
+                                <Button Padding="12,4"
+                                        AutomationProperties.AutomationId="AdminGroupCreateButton"
+                                        Content="{Binding [admin.groups.create], Source={x:Static services:LocalizationService.Instance}}"
+                                        Command="{Binding CreateGroupCommand}" />
+                                <Button Padding="12,4" Margin="6,0,0,0"
+                                        AutomationProperties.AutomationId="AdminGroupRenameButton"
+                                        Content="{Binding [admin.groups.rename], Source={x:Static services:LocalizationService.Instance}}"
+                                        Command="{Binding RenameGroupCommand}" />
+                                <Button Padding="12,4" Margin="6,0,0,0"
+                                        AutomationProperties.AutomationId="AdminGroupDeleteButton"
+                                        Content="{Binding [admin.groups.delete], Source={x:Static services:LocalizationService.Instance}}"
+                                        Command="{Binding DeleteGroupCommand}" />
+                            </StackPanel>
+                        </StackPanel>
+                        <DataGrid x:Name="GroupsGrid"
+                                  AutomationProperties.AutomationId="AdminGroupsGrid"
+                                  ItemsSource="{Binding Groups}" SelectedItem="{Binding SelectedGroup}"
+                                  AutoGenerateColumns="False" IsReadOnly="True"
+                                  SelectionMode="Single" CanUserAddRows="False"
+                                  HeadersVisibility="Column" GridLinesVisibility="Horizontal"
+                                  FontSize="12">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Width="*"
+                                    Header="{Binding [admin.groups.column.name], Source={x:Static services:LocalizationService.Instance}}"
+                                    Binding="{Binding Name}" />
+                                <DataGridTextColumn Width="90"
+                                    Header="{Binding [admin.groups.column.members], Source={x:Static services:LocalizationService.Instance}}"
+                                    Binding="{Binding MemberCount}" />
+                                <DataGridTextColumn Width="80"
+                                    Header="{Binding [admin.groups.column.online], Source={x:Static services:LocalizationService.Instance}}"
+                                    Binding="{Binding OnlineCount}" />
+                            </DataGrid.Columns>
+                        </DataGrid>
+                    </DockPanel>
+
+                    <!-- Справа: участники выбранной группы -->
+                    <DockPanel Grid.Column="2">
+                        <TextBlock DockPanel.Dock="Top" FontWeight="SemiBold" Margin="0,0,0,6"
+                                   Text="{Binding [admin.groups.members], Source={x:Static services:LocalizationService.Instance}}" />
+                        <StackPanel DockPanel.Dock="Bottom" Margin="0,8,0,0">
+                            <ComboBox x:Name="MemberUserCombo"
+                                      AutomationProperties.AutomationId="AdminMemberUserCombo"
+                                      ItemsSource="{Binding Users}" SelectedItem="{Binding SelectedUserToAdd}"
+                                      DisplayMemberPath="DisplayName"
+                                      ToolTip="{Binding [admin.groups.select_user], Source={x:Static services:LocalizationService.Instance}}" />
+                            <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
+                                <Button Padding="12,4"
+                                        AutomationProperties.AutomationId="AdminAddMemberButton"
+                                        Content="{Binding [admin.groups.add_member], Source={x:Static services:LocalizationService.Instance}}"
+                                        Command="{Binding AddMemberCommand}" />
+                                <Button Padding="12,4" Margin="6,0,0,0"
+                                        AutomationProperties.AutomationId="AdminRemoveMemberButton"
+                                        Content="{Binding [admin.groups.remove_member], Source={x:Static services:LocalizationService.Instance}}"
+                                        Command="{Binding RemoveMemberCommand}" />
+                            </StackPanel>
+                        </StackPanel>
+                        <DataGrid x:Name="MembersGrid"
+                                  AutomationProperties.AutomationId="AdminMembersGrid"
+                                  ItemsSource="{Binding GroupMembers}" SelectedItem="{Binding SelectedMember}"
+                                  AutoGenerateColumns="False" IsReadOnly="True"
+                                  SelectionMode="Single" CanUserAddRows="False"
+                                  HeadersVisibility="Column" GridLinesVisibility="Horizontal"
+                                  FontSize="12">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Width="*"
+                                    Header="{Binding [admin.sessions.column.user], Source={x:Static services:LocalizationService.Instance}}"
+                                    Binding="{Binding DisplayName}" />
+                                <DataGridTextColumn Width="90"
+                                    Header="{Binding [admin.sessions.column.status], Source={x:Static services:LocalizationService.Instance}}"
+                                    Binding="{Binding Presence}" />
+                            </DataGrid.Columns>
+                        </DataGrid>
+                    </DockPanel>
+                </Grid>
+            </TabItem>
+
+            <!-- ==================== Сессии ==================== -->
+            <TabItem AutomationProperties.AutomationId="AdminTabSessions"
+                     Header="{Binding [admin.tab.sessions], Source={x:Static services:LocalizationService.Instance}}">
+                <DockPanel Margin="10">
+                    <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,8">
+                        <CheckBox x:Name="IncludeInactiveCheck"
+                                  AutomationProperties.AutomationId="AdminIncludeInactiveCheck"
+                                  Content="{Binding [admin.sessions.include_inactive], Source={x:Static services:LocalizationService.Instance}}"
+                                  IsChecked="{Binding IncludeInactiveSessions}" VerticalAlignment="Center" />
+                        <Button Padding="12,4" Margin="12,0,0,0"
+                                AutomationProperties.AutomationId="AdminTerminateSessionButton"
+                                Content="{Binding [admin.sessions.terminate], Source={x:Static services:LocalizationService.Instance}}"
+                                Command="{Binding TerminateSessionCommand}" />
+                    </StackPanel>
+                    <TextBlock DockPanel.Dock="Bottom" Margin="0,6,0,0" FontSize="11" Foreground="#6B7280"
+                               Text="{Binding [admin.sessions.empty], Source={x:Static services:LocalizationService.Instance}}"
+                               Visibility="{Binding IsEmptySessions, Converter={StaticResource BoolToVis}}" />
+                    <DataGrid x:Name="SessionsGrid"
+                              AutomationProperties.AutomationId="AdminSessionsGrid"
+                              ItemsSource="{Binding Sessions}" SelectedItem="{Binding SelectedSession}"
+                              AutoGenerateColumns="False" IsReadOnly="True"
+                              SelectionMode="Single" CanUserAddRows="False"
+                              HeadersVisibility="Column" GridLinesVisibility="Horizontal"
+                              FontSize="12">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Width="140"
+                                Header="{Binding [admin.sessions.column.user], Source={x:Static services:LocalizationService.Instance}}"
+                                Binding="{Binding User}" />
+                            <DataGridTextColumn Width="140"
+                                Header="{Binding [admin.sessions.column.computer], Source={x:Static services:LocalizationService.Instance}}"
+                                Binding="{Binding ComputerName}" />
+                            <DataGridTextColumn Width="110"
+                                Header="{Binding [admin.sessions.column.ip], Source={x:Static services:LocalizationService.Instance}}"
+                                Binding="{Binding IpAddress}" />
+                            <DataGridTextColumn Width="120"
+                                Header="{Binding [admin.sessions.column.connected], Source={x:Static services:LocalizationService.Instance}}"
+                                Binding="{Binding ConnectedAt}" />
+                            <DataGridTextColumn Width="120"
+                                Header="{Binding [admin.sessions.column.activity], Source={x:Static services:LocalizationService.Instance}}"
+                                Binding="{Binding LastActivityAt}" />
+                            <DataGridTextColumn Width="80"
+                                Header="{Binding [admin.sessions.column.status], Source={x:Static services:LocalizationService.Instance}}"
+                                Binding="{Binding Status}" />
+                            <DataGridTextColumn Width="*"
+                                Header="{Binding [admin.sessions.column.version], Source={x:Static services:LocalizationService.Instance}}"
+                                Binding="{Binding ClientVersion}" />
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </DockPanel>
+            </TabItem>
+
+            <!-- ==================== Серверные данные ==================== -->
+            <TabItem AutomationProperties.AutomationId="AdminTabServer"
+                     Header="{Binding [admin.tab.server], Source={x:Static services:LocalizationService.Instance}}">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" Margin="10">
+                    <StackPanel>
+                        <!-- Автоочистка сервера -->
+                        <TextBlock FontWeight="SemiBold" Margin="0,0,0,6"
+                                   Text="{Binding [admin.server.cleanup], Source={x:Static services:LocalizationService.Instance}}" />
+                        <TextBlock Text="{Binding ServerScheduleText}" FontSize="12" Foreground="#374151" />
+                        <TextBlock Text="{Binding ServerNextRunText}" FontSize="12" Foreground="#374151" />
+                        <TextBlock Text="{Binding ServerLastRunText}" FontSize="12" Foreground="#374151" TextWrapping="Wrap" />
+                        <TextBlock Text="{Binding ServerPendingText}" FontSize="12" Foreground="#6B7280" />
+                        <Button Padding="14,4" HorizontalAlignment="Left" Margin="0,8,0,0"
+                                AutomationProperties.AutomationId="AdminServerRunButton"
+                                Content="{Binding [admin.server.run_now], Source={x:Static services:LocalizationService.Instance}}"
+                                Command="{Binding RunServerCleanupCommand}" />
+
+                        <!-- Экспорт / импорт -->
+                        <TextBlock FontWeight="SemiBold" Margin="0,18,0,6"
+                                   Text="{Binding [admin.server.backup], Source={x:Static services:LocalizationService.Instance}}" />
+                        <StackPanel Orientation="Horizontal">
+                            <Button Padding="14,4"
+                                    AutomationProperties.AutomationId="AdminExportButton"
+                                    Content="{Binding [admin.server.export], Source={x:Static services:LocalizationService.Instance}}"
+                                    Click="OnExportClick" />
+                            <Button Padding="14,4" Margin="8,0,0,0"
+                                    AutomationProperties.AutomationId="AdminImportButton"
+                                    Content="{Binding [admin.server.import], Source={x:Static services:LocalizationService.Instance}}"
+                                    Click="OnImportClick" />
+                        </StackPanel>
+
+                        <!-- Публикация обновления -->
+                        <TextBlock FontWeight="SemiBold" Margin="0,18,0,6"
+                                   Text="{Binding [admin.server.update], Source={x:Static services:LocalizationService.Instance}}" />
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
+
+                            <TextBlock Grid.Row="0" VerticalAlignment="Center" Margin="0,0,8,6" FontSize="12"
+                                       Text="{Binding [admin.server.update_file], Source={x:Static services:LocalizationService.Instance}}" />
+                            <TextBox Grid.Row="0" Grid.Column="1" x:Name="UpdateFileBox" Margin="0,0,8,6" Padding="4,2"
+                                     AutomationProperties.AutomationId="AdminUpdateFileBox"
+                                     Text="{Binding UpdateFilePath, UpdateSourceTrigger=PropertyChanged}" />
+                            <Button Grid.Row="0" Grid.Column="2" Padding="10,3" Margin="0,0,0,6"
+                                    AutomationProperties.AutomationId="AdminUpdateBrowseButton"
+                                    Content="{Binding [admin.server.browse], Source={x:Static services:LocalizationService.Instance}}"
+                                    Click="OnBrowseUpdateClick" />
+
+                            <TextBlock Grid.Row="1" VerticalAlignment="Center" Margin="0,0,8,6" FontSize="12"
+                                       Text="{Binding [admin.update.version], Source={x:Static services:LocalizationService.Instance}}" />
+                            <TextBox Grid.Row="1" Grid.Column="1" x:Name="UpdateVersionBox" Width="160" HorizontalAlignment="Left" Margin="0,0,0,6" Padding="4,2"
+                                     AutomationProperties.AutomationId="AdminUpdateVersionBox"
+                                     Text="{Binding UpdateVersion, UpdateSourceTrigger=PropertyChanged}" />
+
+                            <TextBlock Grid.Row="2" VerticalAlignment="Center" Margin="0,0,8,6" FontSize="12"
+                                       Text="{Binding [admin.update.min_version], Source={x:Static services:LocalizationService.Instance}}" />
+                            <TextBox Grid.Row="2" Grid.Column="1" x:Name="UpdateMinVersionBox" Width="160" HorizontalAlignment="Left" Margin="0,0,0,6" Padding="4,2"
+                                     AutomationProperties.AutomationId="AdminUpdateMinVersionBox"
+                                     Text="{Binding UpdateMinVersion, UpdateSourceTrigger=PropertyChanged}" />
+
+                            <TextBlock Grid.Row="3" VerticalAlignment="Top" Margin="0,4,8,6" FontSize="12"
+                                       Text="{Binding [admin.update.changelog_ru], Source={x:Static services:LocalizationService.Instance}}" />
+                            <TextBox Grid.Row="3" Grid.Column="1" x:Name="UpdateChangelogRuBox" Height="54" Margin="0,0,0,6" Padding="4,2"
+                                     TextWrapping="Wrap" AcceptsReturn="True" VerticalScrollBarVisibility="Auto"
+                                     AutomationProperties.AutomationId="AdminUpdateChangelogRuBox"
+                                     Text="{Binding UpdateChangelogRu, UpdateSourceTrigger=PropertyChanged}" />
+
+                            <TextBlock Grid.Row="4" VerticalAlignment="Top" Margin="0,4,8,0" FontSize="12"
+                                       Text="{Binding [admin.update.changelog_en], Source={x:Static services:LocalizationService.Instance}}" />
+                            <TextBox Grid.Row="4" Grid.Column="1" x:Name="UpdateChangelogEnBox" Height="54" Margin="0,0,0,0" Padding="4,2"
+                                     TextWrapping="Wrap" AcceptsReturn="True" VerticalScrollBarVisibility="Auto"
+                                     AutomationProperties.AutomationId="AdminUpdateChangelogEnBox"
+                                     Text="{Binding UpdateChangelogEn, UpdateSourceTrigger=PropertyChanged}" />
+                        </Grid>
+                        <Button Padding="14,4" HorizontalAlignment="Left" Margin="0,8,0,0"
+                                AutomationProperties.AutomationId="AdminPublishButton"
+                                Content="{Binding [admin.update.publish], Source={x:Static services:LocalizationService.Instance}}"
+                                Command="{Binding PublishUpdateCommand}" />
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+
+            <!-- ==================== Клиентские профили ==================== -->
+            <TabItem AutomationProperties.AutomationId="AdminTabClients"
+                     Header="{Binding [admin.tab.clients], Source={x:Static services:LocalizationService.Instance}}">
+                <Grid Margin="10">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="2*" />
+                        <ColumnDefinition Width="16" />
+                        <ColumnDefinition Width="3*" />
+                    </Grid.ColumnDefinitions>
+
+                    <!-- Левая колонка: конфигурация и ручной запуск -->
+                    <ScrollViewer Grid.Column="0" VerticalScrollBarVisibility="Auto">
+                        <StackPanel>
+                            <TextBlock FontWeight="SemiBold" Margin="0,0,0,6"
+                                       Text="{Binding [admin.clients.config], Source={x:Static services:LocalizationService.Instance}}" />
+                            <CheckBox x:Name="ConfigEnabledCheck"
+                                      AutomationProperties.AutomationId="AdminConfigEnabledCheck"
+                                      Content="{Binding [admin.clients.enabled], Source={x:Static services:LocalizationService.Instance}}"
+                                      IsChecked="{Binding ConfigEnabled}" Margin="0,0,0,4" />
+                            <StackPanel Orientation="Horizontal" Margin="0,2,0,4">
+                                <TextBlock VerticalAlignment="Center" FontSize="12"
+                                           Text="{Binding [admin.clients.retention], Source={x:Static services:LocalizationService.Instance}}" />
+                                <TextBox x:Name="ConfigRetentionBox" Width="64" Margin="10,0,0,0" Padding="4,2"
+                                         AutomationProperties.AutomationId="AdminConfigRetentionBox"
+                                         Text="{Binding ConfigRetentionDays, UpdateSourceTrigger=PropertyChanged}" />
+                            </StackPanel>
+                            <StackPanel Orientation="Horizontal" Margin="0,2,0,4">
+                                <TextBlock VerticalAlignment="Center" FontSize="12"
+                                           Text="{Binding [admin.clients.schedule], Source={x:Static services:LocalizationService.Instance}}" />
+                                <TextBox x:Name="ConfigScheduleBox" Width="64" Margin="10,0,0,0" Padding="4,2"
+                                         AutomationProperties.AutomationId="AdminConfigScheduleBox"
+                                         Text="{Binding ConfigSchedule, UpdateSourceTrigger=PropertyChanged}" />
+                            </StackPanel>
+                            <CheckBox x:Name="ConfigRunWhenConnectsCheck"
+                                      AutomationProperties.AutomationId="AdminConfigRunWhenConnectsCheck"
+                                      Content="{Binding [admin.clients.run_when_connects], Source={x:Static services:LocalizationService.Instance}}"
+                                      IsChecked="{Binding ConfigRunWhenConnects}" Margin="0,2,0,6" />
+
+                            <!-- Категории очистки -->
+                            <ItemsControl ItemsSource="{Binding CleanupCategories}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate DataType="{x:Type vm:CleanupCategoryItemViewModel}">
+                                        <CheckBox Content="{Binding Label}" IsChecked="{Binding IsChecked}"
+                                                  Margin="0,0,0,3" />
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+
+                            <Button Padding="14,4" HorizontalAlignment="Left" Margin="0,8,0,0"
+                                    AutomationProperties.AutomationId="AdminSaveConfigButton"
+                                    Content="{Binding [common.save], Source={x:Static services:LocalizationService.Instance}}"
+                                    Command="{Binding SaveCleanupConfigCommand}" />
+
+                            <TextBlock FontWeight="SemiBold" Margin="0,18,0,6"
+                                       Text="{Binding [admin.clients.run_all], Source={x:Static services:LocalizationService.Instance}}" />
+                            <Button Padding="14,4" HorizontalAlignment="Left"
+                                    AutomationProperties.AutomationId="AdminRunAllCleanupButton"
+                                    Content="{Binding [admin.clients.run_all], Source={x:Static services:LocalizationService.Instance}}"
+                                    Command="{Binding RunClientCleanupAllCommand}" />
+                            <StackPanel Orientation="Vertical" Margin="0,8,0,0">
+                                <ComboBox x:Name="CleanupUserCombo"
+                                          AutomationProperties.AutomationId="AdminCleanupUserCombo"
+                                          ItemsSource="{Binding Users}" SelectedItem="{Binding SelectedCleanupUser}"
+                                          DisplayMemberPath="DisplayName"
+                                          ToolTip="{Binding [admin.groups.select_user], Source={x:Static services:LocalizationService.Instance}}" />
+                                <Button Padding="14,4" Margin="0,6,0,0" HorizontalAlignment="Left"
+                                        AutomationProperties.AutomationId="AdminRunUserCleanupButton"
+                                        Content="{Binding [admin.clients.run_user], Source={x:Static services:LocalizationService.Instance}}"
+                                        Command="{Binding RunClientCleanupUserCommand}" />
+                            </StackPanel>
+
+                            <TextBlock Text="{Binding ClientNextRunText}" FontSize="12" Foreground="#374151"
+                                       Margin="0,14,0,2" TextWrapping="Wrap" />
+                            <TextBlock Text="{Binding ClientLastCommandText}" FontSize="12" Foreground="#374151"
+                                       TextWrapping="Wrap" />
+                            <Button Padding="14,4" HorizontalAlignment="Left" Margin="0,8,0,0"
+                                    AutomationProperties.AutomationId="AdminShowUnreportedButton"
+                                    Content="{Binding [admin.clients.show_unreported], Source={x:Static services:LocalizationService.Instance}}"
+                                    Command="{Binding ShowUnreportedCommand}" />
+                        </StackPanel>
+                    </ScrollViewer>
+
+                    <!-- Правая колонка: отчёты по машинам и не отчитавшиеся сессии -->
+                    <Grid Grid.Column="2">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="*" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="*" />
+                        </Grid.RowDefinitions>
+
+                        <Grid Grid.Row="0">
+                            <TextBlock FontWeight="SemiBold"
+                                       Text="{Binding [admin.clients.reports], Source={x:Static services:LocalizationService.Instance}}" />
+                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                                <Button Padding="10,3"
+                                        AutomationProperties.AutomationId="AdminHideUnreportedButton"
+                                        Content="{Binding [admin.clients.hide_unreported], Source={x:Static services:LocalizationService.Instance}}"
+                                        Command="{Binding HideUnreportedCommand}"
+                                        Visibility="{Binding ShowUnreportedOnly, Converter={StaticResource BoolToVis}}" />
+                                <Button Padding="10,3" Margin="6,0,0,0"
+                                        AutomationProperties.AutomationId="AdminRefreshReportsButton"
+                                        Content="{Binding [admin.refresh], Source={x:Static services:LocalizationService.Instance}}"
+                                        Command="{Binding RefreshReportsCommand}" />
+                            </StackPanel>
+                        </Grid>
+
+                        <DataGrid Grid.Row="1" x:Name="ReportsGrid"
+                                  AutomationProperties.AutomationId="AdminReportsGrid"
+                                  ItemsSource="{Binding Reports}"
+                                  AutoGenerateColumns="False" IsReadOnly="True"
+                                  CanUserAddRows="False" Margin="0,6,0,0"
+                                  HeadersVisibility="Column" GridLinesVisibility="Horizontal"
+                                  FontSize="12">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Width="150"
+                                    Header="{Binding [admin.clients.column.command], Source={x:Static services:LocalizationService.Instance}}"
+                                    Binding="{Binding CommandId}" />
+                                <DataGridTextColumn Width="100"
+                                    Header="{Binding [admin.sessions.column.user], Source={x:Static services:LocalizationService.Instance}}"
+                                    Binding="{Binding Username}" />
+                                <DataGridTextColumn Width="110"
+                                    Header="{Binding [admin.sessions.column.computer], Source={x:Static services:LocalizationService.Instance}}"
+                                    Binding="{Binding ComputerName}" />
+                                <DataGridTextColumn Width="110"
+                                    Header="{Binding [admin.clients.column.executed], Source={x:Static services:LocalizationService.Instance}}"
+                                    Binding="{Binding ExecutedAt}" />
+                                <DataGridTextColumn Width="90"
+                                    Header="{Binding [admin.clients.column.freed], Source={x:Static services:LocalizationService.Instance}}"
+                                    Binding="{Binding FreedBytesText}" />
+                                <DataGridTextColumn Width="*"
+                                    Header="{Binding [admin.clients.column.errors], Source={x:Static services:LocalizationService.Instance}}"
+                                    Binding="{Binding ErrorsText}" />
+                            </DataGrid.Columns>
+                        </DataGrid>
+
+                        <!-- Не отчитавшиеся сессии последней команды -->
+                        <TextBlock Grid.Row="2" FontWeight="SemiBold" Margin="0,12,0,0"
+                                   Text="{Binding [admin.clients.show_unreported], Source={x:Static services:LocalizationService.Instance}}"
+                                   Visibility="{Binding ShowUnreportedOnly, Converter={StaticResource BoolToVis}}" />
+                        <DataGrid Grid.Row="3" x:Name="UnreportedGrid"
+                                  AutomationProperties.AutomationId="AdminUnreportedGrid"
+                                  ItemsSource="{Binding UnreportedSessions}"
+                                  AutoGenerateColumns="False" IsReadOnly="True"
+                                  CanUserAddRows="False" Margin="0,6,0,0"
+                                  HeadersVisibility="Column" GridLinesVisibility="Horizontal"
+                                  FontSize="12"
+                                  Visibility="{Binding ShowUnreportedOnly, Converter={StaticResource BoolToVis}}">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Width="110"
+                                    Header="{Binding [admin.sessions.column.user], Source={x:Static services:LocalizationService.Instance}}"
+                                    Binding="{Binding Username}" />
+                                <DataGridTextColumn Width="130"
+                                    Header="{Binding [admin.sessions.column.computer], Source={x:Static services:LocalizationService.Instance}}"
+                                    Binding="{Binding ComputerName}" />
+                                <DataGridTextColumn Width="110"
+                                    Header="{Binding [admin.sessions.column.ip], Source={x:Static services:LocalizationService.Instance}}"
+                                    Binding="{Binding IpAddress}" />
+                                <DataGridTextColumn Width="*"
+                                    Header="{Binding [admin.sessions.column.connected], Source={x:Static services:LocalizationService.Instance}}"
+                                    Binding="{Binding ConnectedAt}" />
+                            </DataGrid.Columns>
+                        </DataGrid>
+
+                        <TextBlock Grid.Row="1" Grid.RowSpan="4" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                   FontSize="13" Foreground="#9CA3AF"
+                                   Text="{Binding [admin.clients.reports_empty], Source={x:Static services:LocalizationService.Instance}}"
+                                   Visibility="{Binding IsEmptyReports, Converter={StaticResource BoolToVis}}" />
+                    </Grid>
+                </Grid>
+            </TabItem>
+        </TabControl>
+    </DockPanel>
+</Window>

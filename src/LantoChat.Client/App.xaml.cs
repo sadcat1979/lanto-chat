@@ -154,6 +154,24 @@ public partial class App : Application
         _settingsWindow.Activate();
     }
 
+    /// <summary>Открытое окно админ-панели (создаётся один раз, повторные запросы — поверх).</summary>
+    private AdminWindow? _adminWindow;
+
+    /// <summary>Показать админ-панель (одно окно на все источники).</summary>
+    private void ShowAdmin(Window owner)
+    {
+        if (_adminWindow is { IsLoaded: true })
+        {
+            RestoreWindow(_adminWindow);
+            return;
+        }
+
+        _adminWindow = new AdminWindow(_api) { Owner = owner };
+        _adminWindow.Closed += (_, _) => _adminWindow = null;
+        _adminWindow.Show();
+        _adminWindow.Activate();
+    }
+
     /// <summary>Показать окно входа. prefill — данные для предзаполнения (адрес сервера и логин).</summary>
     private void ShowLogin(AuthState? prefill)    {
         var vm = new LoginViewModel(_api, prefill);
@@ -221,6 +239,9 @@ public partial class App : Application
         // Настройки: из шапки главного окна и из меню трея (одно окно на все источники).
         vm.SettingsRequested += () => ShowSettings(window);
         tray.SettingsRequested += () => ShowSettings(window);
+
+        // Админ-панель: только для роли admin (кнопка в левой панели).
+        vm.AdminRequested += () => ShowAdmin(window);
 
         // Трей: проверить обновления (скачивание и установка — этап 26).
         tray.CheckUpdatesRequested += () => _ = CheckUpdatesAsync(window);

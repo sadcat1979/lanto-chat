@@ -126,6 +126,26 @@ public sealed class ApiClient : IDisposable
         return SendAsync<HistoryResponse>(HttpMethod.Get, url, null, ct);
     }
 
+    // ---------- Группы: управление (админ-панель) ----------
+
+    /// <summary>Переименовать группу (PUT /api/groups/{id}).</summary>
+    public Task RenameGroupAsync(long groupId, string name, CancellationToken ct = default) =>
+        SendNoContentAsync(HttpMethod.Put, $"/api/groups/{groupId}",
+            new RenameGroupRequest { Name = name }, ct);
+
+    /// <summary>Удалить группу (DELETE /api/groups/{id}).</summary>
+    public Task DeleteGroupAsync(long groupId, CancellationToken ct = default) =>
+        SendNoContentAsync(HttpMethod.Delete, $"/api/groups/{groupId}", null, ct);
+
+    /// <summary>Добавить участника в группу (POST /api/groups/{id}/members).</summary>
+    public Task AddGroupMemberAsync(long groupId, long userId, CancellationToken ct = default) =>
+        SendNoContentAsync(HttpMethod.Post, $"/api/groups/{groupId}/members",
+            new AddMemberRequest { UserId = userId }, ct);
+
+    /// <summary>Исключить участника из группы (DELETE /api/groups/{id}/members/{userId}).</summary>
+    public Task RemoveGroupMemberAsync(long groupId, long userId, CancellationToken ct = default) =>
+        SendNoContentAsync(HttpMethod.Delete, $"/api/groups/{groupId}/members/{userId}", null, ct);
+
     // ---------- Файлы: чанкованная загрузка и скачивание ----------
 
     /// <summary>Начать загрузку файла в группу (POST /api/files/uploads).</summary>
@@ -309,7 +329,151 @@ public sealed class ApiClient : IDisposable
         return Convert.ToHexString(hash.GetHashAndReset()).ToLowerInvariant();
     }
 
+    // ---------- Администрирование: серверная автоочистка ----------
+
+    /// <summary>Статус серверной автоочистки: расписание, последний запуск, что будет удалено (GET /api/admin/cleanup/server/status).</summary>
+    public Task<ServerCleanupStatusDto> GetServerCleanupStatusAsync(CancellationToken ct = default) =>
+        SendAsync<ServerCleanupStatusDto>(HttpMethod.Get, "/api/admin/cleanup/server/status", null, ct);
+
+    /// <summary>Выполнить серверную очистку немедленно (POST /api/admin/cleanup/server/run).</summary>
+    public Task<ServerCleanupResultDto> RunServerCleanupAsync(CancellationToken ct = default) =>
+        SendAsync<ServerCleanupResultDto>(HttpMethod.Post, "/api/admin/cleanup/server/run", null, ct);
+
+    // ---------- Администрирование: клиентская очистка ----------
+
+    /// <summary>Конфигурация клиентской очистки (GET /api/admin/cleanup/client/config).</summary>
+    public Task<ClientCleanupConfigDto> GetClientCleanupConfigAsync(CancellationToken ct = default) =>
+        SendAsync<ClientCleanupConfigDto>(HttpMethod.Get, "/api/admin/cleanup/client/config", null, ct);
+
+    /// <summary>Изменить конфигурацию клиентской очистки (PUT /api/admin/cleanup/client/config).</summary>
+    public Task<ClientCleanupConfigDto> UpdateClientCleanupConfigAsync(ClientCleanupConfigDto config, CancellationToken ct = default) =>
+        SendAsync<ClientCleanupConfigDto>(HttpMethod.Put, "/api/admin/cleanup/client/config", config, ct);
+
+    /// <summary>Очистить сейчас: userId=null — во всех активных сессиях, иначе — у конкретного пользователя.</summary>
+    public Task<ClientCleanupCommandStatusDto> RunClientCleanupAsync(long? userId = null, CancellationToken ct = default) =>
+        SendAsync<ClientCleanupCommandStatusDto>(HttpMethod.Post,
+            userId is long id ? $"/api/admin/cleanup/client/run/{id}" : "/api/admin/cleanup/client/run", null, ct);
+
+    /// <summary>Отчёты клиентов о выполнении очистки (GET /api/admin/cleanup/client/reports).</summary>
+    public Task<List<ClientCleanupReportViewDto>> GetClientCleanupReportsAsync(string? commandId = null, int limit = 100, CancellationToken ct = default)
+    {
+        var url = $"/api/admin/cleanup/client/reports?limit={limit}";
+        if (!string.IsNullOrEmpty(commandId)) url += $"&commandId={Uri.EscapeDataString(commandId)}";
+        return SendAsync<List<ClientCleanupReportViewDto>>(HttpMethod.Get, url, null, ct);
+    }
+
+    /// <summary>Сводка клиентской очистки: конфиг, следующий запуск, последняя команда и кто отчитался (GET /api/admin/cleanup/client/status).</summary>
+    public Task<ClientCleanupStatusDto> GetClientCleanupStatusAsync(CancellationToken ct = default) =>
+        SendAsync<ClientCleanupStatusDto>(HttpMethod.Get, "/api/admin/cleanup/client/status", null, ct);
+
+    // ---------- Администрирование: экспорт, импорт, обновления ----------
+
+    /// <summary>Скачать ZIP-архив данных сервера в файл (GET /api/admin/export, без таймаута на весь запрос).</summary>
+    public async Task ExportBackupAsync(string savePath, CancellationToken ct = default)
+    {
+        if (BaseUrl.Length == 0) SetServer(null);
+
+        using var request = new HttpRequestMessage(HttpMethod.Get, BaseUrl + "/api/admin/export");
+        if (!string.IsNullOrEmpty(Token))
+            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", Token);
+
+        using var response = await _downloadHttp.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct).ConfigureAwait(false);
+        if (!response.IsSuccessStatusCode)
+        {
+            var text = await response.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
+            throw ToException(text, (int)response.StatusCode);
+        }
+
+        await using (var file = new FileStream(savePath, FileMode.Create, FileAccess.Write, FileShare.None, 64 * 1024, useAsync: true))
+        using (var stream = await response.Content.ReadAsStreamAsync(ct).ConfigureAwait(false))
+        {
+            await stream.CopyToAsync(file, 64 * 1024, ct).ConfigureAwait(false);
+        }
+    }
+
+    /// <summary>Импортировать ZIP-архив данных сервера (POST /api/admin/import, multipart).</summary>
+    public Task<ImportResultDto> ImportBackupAsync(string filePath, CancellationToken ct = default) =>
+        SendMultipartAsync<ImportResultDto>("/api/admin/import", "file", filePath,
+            Array.Empty<(string, string?)>(), ct);
+
+    /// <summary>Опубликовать обновление клиента (POST /api/admin/client/publish, multipart, поля camelCase).</summary>
+    public Task PublishClientUpdateAsync(string filePath, string version, string minVersion,
+        string? changelogRu, string? changelogEn, CancellationToken ct = default)
+    {
+        return SendMultipartNoContentAsync("/api/admin/client/publish", "file", filePath,
+            new (string, string?)[] { ("version", version), ("minVersion", minVersion),
+                                      ("changelogRu", changelogRu), ("changelogEn", changelogEn) }, ct);
+    }
+
     // ---------- Транспорт ----------
+
+    /// <summary>
+    /// Отправить multipart-форму с файлом и текстовыми полями, вернуть десериализованный ответ.
+    /// Пустые значения полей (null) не добавляются в форму.
+    /// </summary>
+    private async Task<T> SendMultipartAsync<T>(string path, string fileField, string filePath,
+        (string Name, string? Value)[] fields, CancellationToken ct)
+    {
+        using var response = await SendMultipartCoreAsync(path, fileField, filePath, fields, ct).ConfigureAwait(false);
+        var text = await response.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
+        if (!response.IsSuccessStatusCode) throw ToException(text, (int)response.StatusCode);
+        try
+        {
+            var result = JsonSerializer.Deserialize<T>(text, JsonDefaults.Options);
+            if (result is null) throw new ApiException(ErrorKeys.InternalError, (int)response.StatusCode);
+            return result;
+        }
+        catch (JsonException)
+        {
+            throw new ApiException(ErrorKeys.InternalError, (int)response.StatusCode);
+        }
+    }
+
+    /// <summary>Отправить multipart-форму, не ожидая тела ответа (2xx — успех).</summary>
+    private async Task SendMultipartNoContentAsync(string path, string fileField, string filePath,
+        (string Name, string? Value)[] fields, CancellationToken ct)
+    {
+        using var response = await SendMultipartCoreAsync(path, fileField, filePath, fields, ct).ConfigureAwait(false);
+        if (response.IsSuccessStatusCode) return;
+        var text = await response.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
+        throw ToException(text, (int)response.StatusCode);
+    }
+
+    /// <summary>Собрать и отправить multipart-запрос с Bearer-токеном.</summary>
+    private async Task<HttpResponseMessage> SendMultipartCoreAsync(string path, string fileField, string filePath,
+        (string Name, string? Value)[] fields, CancellationToken ct)
+    {
+        if (BaseUrl.Length == 0) SetServer(null);
+
+        using var form = new MultipartFormDataContent();
+        using var fileStream = new FileStream(filePath, FileMode.Open, FileAccess.Read, FileShare.Read, 64 * 1024, useAsync: true);
+        var fileContent = new StreamContent(fileStream);
+        fileContent.Headers.ContentType = new MediaTypeHeaderValue("application/octet-stream");
+        form.Add(fileContent, fileField, Path.GetFileName(filePath));
+
+        foreach (var (name, value) in fields)
+        {
+            if (value is null) continue;
+            form.Add(new StringContent(value, Encoding.UTF8), name);
+        }
+
+        using var request = new HttpRequestMessage(HttpMethod.Post, BaseUrl + path) { Content = form };
+        if (!string.IsNullOrEmpty(Token))
+            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", Token);
+
+        try
+        {
+            return await _http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct).ConfigureAwait(false);
+        }
+        catch (HttpRequestException ex)
+        {
+            throw new ApiException(ErrorKeys.InternalError, 0, ex.Message);
+        }
+        catch (TaskCanceledException) when (!ct.IsCancellationRequested)
+        {
+            throw new ApiException(ErrorKeys.InternalError, 0, "timeout");
+        }
+    }
 
     private async Task<T> SendAsync<T>(HttpMethod method, string path, object? body, CancellationToken ct)
     {

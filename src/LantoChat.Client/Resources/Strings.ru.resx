@@ -560,4 +560,313 @@
   <data name="settings.open" xml:space="preserve">
     <value>Открыть</value>
   </data>
+  <data name="admin.title" xml:space="preserve">
+    <value>Администрирование</value>
+  </data>
+  <data name="admin.open" xml:space="preserve">
+    <value>Администрирование</value>
+  </data>
+  <data name="admin.tab.groups" xml:space="preserve">
+    <value>Группы</value>
+  </data>
+  <data name="admin.tab.sessions" xml:space="preserve">
+    <value>Сессии</value>
+  </data>
+  <data name="admin.tab.server" xml:space="preserve">
+    <value>Серверные данные</value>
+  </data>
+  <data name="admin.tab.clients" xml:space="preserve">
+    <value>Клиентские профили</value>
+  </data>
+  <data name="admin.refresh" xml:space="preserve">
+    <value>Обновить</value>
+  </data>
+  <data name="admin.error" xml:space="preserve">
+    <value>Ошибка запроса к серверу</value>
+  </data>
+  <data name="admin.groups.new_name" xml:space="preserve">
+    <value>Название группы</value>
+  </data>
+  <data name="admin.groups.create" xml:space="preserve">
+    <value>Создать</value>
+  </data>
+  <data name="admin.groups.rename" xml:space="preserve">
+    <value>Переименовать</value>
+  </data>
+  <data name="admin.groups.delete" xml:space="preserve">
+    <value>Удалить</value>
+  </data>
+  <data name="admin.groups.members" xml:space="preserve">
+    <value>Участники группы</value>
+  </data>
+  <data name="admin.groups.add_member" xml:space="preserve">
+    <value>Добавить</value>
+  </data>
+  <data name="admin.groups.remove_member" xml:space="preserve">
+    <value>Исключить</value>
+  </data>
+  <data name="admin.groups.select_user" xml:space="preserve">
+    <value>Выберите пользователя</value>
+  </data>
+  <data name="admin.groups.empty" xml:space="preserve">
+    <value>Нет участников</value>
+  </data>
+  <data name="admin.groups.created" xml:space="preserve">
+    <value>Группа «{0}» создана</value>
+  </data>
+  <data name="admin.groups.renamed" xml:space="preserve">
+    <value>Группа переименована в «{0}»</value>
+  </data>
+  <data name="admin.groups.deleted" xml:space="preserve">
+    <value>Группа «{0}» удалена</value>
+  </data>
+  <data name="admin.groups.member_added" xml:space="preserve">
+    <value>{0} добавлен(а) в группу</value>
+  </data>
+  <data name="admin.groups.member_removed" xml:space="preserve">
+    <value>{0} исключён(а) из группы</value>
+  </data>
+  <data name="admin.groups.name_empty" xml:space="preserve">
+    <value>Введите название группы</value>
+  </data>
+  <data name="admin.groups.column.name" xml:space="preserve">
+    <value>Название</value>
+  </data>
+  <data name="admin.groups.column.members" xml:space="preserve">
+    <value>Участников</value>
+  </data>
+  <data name="admin.groups.column.online" xml:space="preserve">
+    <value>Онлайн</value>
+  </data>
+  <data name="admin.sessions.include_inactive" xml:space="preserve">
+    <value>Показывать завершённые</value>
+  </data>
+  <data name="admin.sessions.terminate" xml:space="preserve">
+    <value>Завершить сессию</value>
+  </data>
+  <data name="admin.sessions.terminated" xml:space="preserve">
+    <value>Сессия «{0}» завершена</value>
+  </data>
+  <data name="admin.sessions.empty" xml:space="preserve">
+    <value>Сессий нет</value>
+  </data>
+  <data name="admin.sessions.column.user" xml:space="preserve">
+    <value>Пользователь</value>
+  </data>
+  <data name="admin.sessions.column.computer" xml:space="preserve">
+    <value>Компьютер</value>
+  </data>
+  <data name="admin.sessions.column.ip" xml:space="preserve">
+    <value>IP</value>
+  </data>
+  <data name="admin.sessions.column.connected" xml:space="preserve">
+    <value>Подключена</value>
+  </data>
+  <data name="admin.sessions.column.activity" xml:space="preserve">
+    <value>Активность</value>
+  </data>
+  <data name="admin.sessions.column.status" xml:space="preserve">
+    <value>Статус</value>
+  </data>
+  <data name="admin.sessions.column.version" xml:space="preserve">
+    <value>Версия клиента</value>
+  </data>
+  <data name="admin.sessions.active" xml:space="preserve">
+    <value>активна</value>
+  </data>
+  <data name="admin.sessions.inactive" xml:space="preserve">
+    <value>завершена</value>
+  </data>
+  <data name="admin.server.cleanup" xml:space="preserve">
+    <value>Автоочистка сервера</value>
+  </data>
+  <data name="admin.server.schedule" xml:space="preserve">
+    <value>Расписание: {0}, хранение {1} дн.</value>
+  </data>
+  <data name="admin.server.next_run" xml:space="preserve">
+    <value>Следующий запуск: {0}</value>
+  </data>
+  <data name="admin.server.next_run.never" xml:space="preserve">
+    <value>Следующий запуск: не запланирован</value>
+  </data>
+  <data name="admin.server.last_run" xml:space="preserve">
+    <value>Последний запуск: {0} — удалено сообщений: {1}, освобождено {2}</value>
+  </data>
+  <data name="admin.server.last_run.never" xml:space="preserve">
+    <value>Последний запуск: ещё не выполнялся</value>
+  </data>
+  <data name="admin.server.pending" xml:space="preserve">
+    <value>К удалению при следующем запуске: сообщений {0}, вложений {1}</value>
+  </data>
+  <data name="admin.server.run_now" xml:space="preserve">
+    <value>Очистить сейчас</value>
+  </data>
+  <data name="admin.server.ran" xml:space="preserve">
+    <value>Очистка выполнена: сообщений {0}, освобождено {1}</value>
+  </data>
+  <data name="admin.server.backup" xml:space="preserve">
+    <value>Экспорт и импорт данных</value>
+  </data>
+  <data name="admin.server.export" xml:space="preserve">
+    <value>Экспорт ZIP…</value>
+  </data>
+  <data name="admin.server.import" xml:space="preserve">
+    <value>Импорт ZIP…</value>
+  </data>
+  <data name="admin.server.exported" xml:space="preserve">
+    <value>Экспорт сохранён: {0}</value>
+  </data>
+  <data name="admin.server.imported" xml:space="preserve">
+    <value>Импорт завершён: файлов {0}, записей {1}</value>
+  </data>
+  <data name="admin.server.export_io" xml:space="preserve">
+    <value>Не удалось сохранить архив</value>
+  </data>
+  <data name="admin.server.import_io" xml:space="preserve">
+    <value>Не удалось прочитать архив</value>
+  </data>
+  <data name="admin.server.import_confirm" xml:space="preserve">
+    <value>Импорт полностью заменит все данные сервера. Продолжить?</value>
+  </data>
+  <data name="admin.server.update" xml:space="preserve">
+    <value>Публикация обновления клиента</value>
+  </data>
+  <data name="admin.server.update_file" xml:space="preserve">
+    <value>Файл обновления (.exe)</value>
+  </data>
+  <data name="admin.server.browse" xml:space="preserve">
+    <value>Обзор…</value>
+  </data>
+  <data name="admin.update.version" xml:space="preserve">
+    <value>Версия</value>
+  </data>
+  <data name="admin.update.min_version" xml:space="preserve">
+    <value>Минимальная версия</value>
+  </data>
+  <data name="admin.update.changelog_ru" xml:space="preserve">
+    <value>Список изменений (ru)</value>
+  </data>
+  <data name="admin.update.changelog_en" xml:space="preserve">
+    <value>Список изменений (en)</value>
+  </data>
+  <data name="admin.update.publish" xml:space="preserve">
+    <value>Опубликовать</value>
+  </data>
+  <data name="admin.update.published" xml:space="preserve">
+    <value>Обновление {0} опубликовано</value>
+  </data>
+  <data name="admin.update.file_missing" xml:space="preserve">
+    <value>Выберите файл обновления</value>
+  </data>
+  <data name="admin.update.version_missing" xml:space="preserve">
+    <value>Укажите версию</value>
+  </data>
+  <data name="admin.update.file_io" xml:space="preserve">
+    <value>Не удалось прочитать файл обновления</value>
+  </data>
+  <data name="admin.clients.config" xml:space="preserve">
+    <value>Конфигурация очистки</value>
+  </data>
+  <data name="admin.clients.enabled" xml:space="preserve">
+    <value>Очистка включена</value>
+  </data>
+  <data name="admin.clients.retention" xml:space="preserve">
+    <value>Срок хранения, дней</value>
+  </data>
+  <data name="admin.clients.schedule" xml:space="preserve">
+    <value>Время запуска (ЧЧ:ММ)</value>
+  </data>
+  <data name="admin.clients.run_when_connects" xml:space="preserve">
+    <value>Досылать при подключении клиента</value>
+  </data>
+  <data name="admin.clients.category.message_cache" xml:space="preserve">
+    <value>Кэш сообщений</value>
+  </data>
+  <data name="admin.clients.category.emoji_history" xml:space="preserve">
+    <value>История эмодзи</value>
+  </data>
+  <data name="admin.clients.category.downloaded_files" xml:space="preserve">
+    <value>Скачанные файлы</value>
+  </data>
+  <data name="admin.clients.category.attachment_cache" xml:space="preserve">
+    <value>Кэш вложений</value>
+  </data>
+  <data name="admin.clients.category.temp_files" xml:space="preserve">
+    <value>Временные файлы</value>
+  </data>
+  <data name="admin.clients.category.partial_updates" xml:space="preserve">
+    <value>Частичные обновления</value>
+  </data>
+  <data name="admin.clients.category.client_logs" xml:space="preserve">
+    <value>Логи клиента</value>
+  </data>
+  <data name="admin.clients.saved" xml:space="preserve">
+    <value>Конфигурация сохранена</value>
+  </data>
+  <data name="admin.clients.no_categories" xml:space="preserve">
+    <value>Выберите хотя бы одну категорию</value>
+  </data>
+  <data name="admin.clients.run_all" xml:space="preserve">
+    <value>Очистить сейчас во всех сессиях</value>
+  </data>
+  <data name="admin.clients.run_user" xml:space="preserve">
+    <value>Очистить сейчас у пользователя…</value>
+  </data>
+  <data name="admin.clients.user_required" xml:space="preserve">
+    <value>Выберите пользователя</value>
+  </data>
+  <data name="admin.clients.run_sent" xml:space="preserve">
+    <value>Команда отправлена в сессий: {0}</value>
+  </data>
+  <data name="admin.clients.run_user_sent" xml:space="preserve">
+    <value>Команда отправлена ({0}), сессий: {1}</value>
+  </data>
+  <data name="admin.clients.last_command" xml:space="preserve">
+    <value>Последняя команда: {0} — отчиталось {1} из {2}</value>
+  </data>
+  <data name="admin.clients.no_command" xml:space="preserve">
+    <value>Команд очистки ещё не было</value>
+  </data>
+  <data name="admin.clients.reports" xml:space="preserve">
+    <value>Отчёты по машинам</value>
+  </data>
+  <data name="admin.clients.reports_empty" xml:space="preserve">
+    <value>Отчётов пока нет</value>
+  </data>
+  <data name="admin.clients.show_unreported" xml:space="preserve">
+    <value>Показать не отчитавшиеся сессии</value>
+  </data>
+  <data name="admin.clients.hide_unreported" xml:space="preserve">
+    <value>Скрыть</value>
+  </data>
+  <data name="admin.clients.unreported_count" xml:space="preserve">
+    <value>Не отчиталось сессий: {0}</value>
+  </data>
+  <data name="admin.clients.unreported_empty" xml:space="preserve">
+    <value>Все сессии отчитались</value>
+  </data>
+  <data name="admin.clients.column.command" xml:space="preserve">
+    <value>Команда</value>
+  </data>
+  <data name="admin.clients.column.executed" xml:space="preserve">
+    <value>Выполнено</value>
+  </data>
+  <data name="admin.clients.column.received" xml:space="preserve">
+    <value>Получено</value>
+  </data>
+  <data name="admin.clients.column.freed" xml:space="preserve">
+    <value>Освобождено</value>
+  </data>
+  <data name="admin.clients.column.errors" xml:space="preserve">
+    <value>Ошибки</value>
+  </data>
+  <data name="admin.clients.column.reported" xml:space="preserve">
+    <value>Отчиталась</value>
+  </data>
+  <data name="admin.clients.yes" xml:space="preserve">
+    <value>да</value>
+  </data>
+  <data name="admin.clients.no" xml:space="preserve">
+    <value>нет</value>
+  </data>
 </root>

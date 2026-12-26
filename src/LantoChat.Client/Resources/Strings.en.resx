@@ -560,4 +560,313 @@
   <data name="settings.open" xml:space="preserve">
     <value>Open</value>
   </data>
+  <data name="admin.title" xml:space="preserve">
+    <value>Administration</value>
+  </data>
+  <data name="admin.open" xml:space="preserve">
+    <value>Administration</value>
+  </data>
+  <data name="admin.tab.groups" xml:space="preserve">
+    <value>Groups</value>
+  </data>
+  <data name="admin.tab.sessions" xml:space="preserve">
+    <value>Sessions</value>
+  </data>
+  <data name="admin.tab.server" xml:space="preserve">
+    <value>Server data</value>
+  </data>
+  <data name="admin.tab.clients" xml:space="preserve">
+    <value>Client profiles</value>
+  </data>
+  <data name="admin.refresh" xml:space="preserve">
+    <value>Refresh</value>
+  </data>
+  <data name="admin.error" xml:space="preserve">
+    <value>Request to server failed</value>
+  </data>
+  <data name="admin.groups.new_name" xml:space="preserve">
+    <value>Group name</value>
+  </data>
+  <data name="admin.groups.create" xml:space="preserve">
+    <value>Create</value>
+  </data>
+  <data name="admin.groups.rename" xml:space="preserve">
+    <value>Rename</value>
+  </data>
+  <data name="admin.groups.delete" xml:space="preserve">
+    <value>Delete</value>
+  </data>
+  <data name="admin.groups.members" xml:space="preserve">
+    <value>Group members</value>
+  </data>
+  <data name="admin.groups.add_member" xml:space="preserve">
+    <value>Add</value>
+  </data>
+  <data name="admin.groups.remove_member" xml:space="preserve">
+    <value>Remove</value>
+  </data>
+  <data name="admin.groups.select_user" xml:space="preserve">
+    <value>Select a user</value>
+  </data>
+  <data name="admin.groups.empty" xml:space="preserve">
+    <value>No members</value>
+  </data>
+  <data name="admin.groups.created" xml:space="preserve">
+    <value>Group “{0}” created</value>
+  </data>
+  <data name="admin.groups.renamed" xml:space="preserve">
+    <value>Group renamed to “{0}”</value>
+  </data>
+  <data name="admin.groups.deleted" xml:space="preserve">
+    <value>Group “{0}” deleted</value>
+  </data>
+  <data name="admin.groups.member_added" xml:space="preserve">
+    <value>{0} added to the group</value>
+  </data>
+  <data name="admin.groups.member_removed" xml:space="preserve">
+    <value>{0} removed from the group</value>
+  </data>
+  <data name="admin.groups.name_empty" xml:space="preserve">
+    <value>Enter a group name</value>
+  </data>
+  <data name="admin.groups.column.name" xml:space="preserve">
+    <value>Name</value>
+  </data>
+  <data name="admin.groups.column.members" xml:space="preserve">
+    <value>Members</value>
+  </data>
+  <data name="admin.groups.column.online" xml:space="preserve">
+    <value>Online</value>
+  </data>
+  <data name="admin.sessions.include_inactive" xml:space="preserve">
+    <value>Show terminated</value>
+  </data>
+  <data name="admin.sessions.terminate" xml:space="preserve">
+    <value>Terminate session</value>
+  </data>
+  <data name="admin.sessions.terminated" xml:space="preserve">
+    <value>Session “{0}” terminated</value>
+  </data>
+  <data name="admin.sessions.empty" xml:space="preserve">
+    <value>No sessions</value>
+  </data>
+  <data name="admin.sessions.column.user" xml:space="preserve">
+    <value>User</value>
+  </data>
+  <data name="admin.sessions.column.computer" xml:space="preserve">
+    <value>Computer</value>
+  </data>
+  <data name="admin.sessions.column.ip" xml:space="preserve">
+    <value>IP</value>
+  </data>
+  <data name="admin.sessions.column.connected" xml:space="preserve">
+    <value>Connected</value>
+  </data>
+  <data name="admin.sessions.column.activity" xml:space="preserve">
+    <value>Last activity</value>
+  </data>
+  <data name="admin.sessions.column.status" xml:space="preserve">
+    <value>Status</value>
+  </data>
+  <data name="admin.sessions.column.version" xml:space="preserve">
+    <value>Client version</value>
+  </data>
+  <data name="admin.sessions.active" xml:space="preserve">
+    <value>active</value>
+  </data>
+  <data name="admin.sessions.inactive" xml:space="preserve">
+    <value>terminated</value>
+  </data>
+  <data name="admin.server.cleanup" xml:space="preserve">
+    <value>Server auto-cleanup</value>
+  </data>
+  <data name="admin.server.schedule" xml:space="preserve">
+    <value>Schedule: {0}, retention {1} days</value>
+  </data>
+  <data name="admin.server.next_run" xml:space="preserve">
+    <value>Next run: {0}</value>
+  </data>
+  <data name="admin.server.next_run.never" xml:space="preserve">
+    <value>Next run: not scheduled</value>
+  </data>
+  <data name="admin.server.last_run" xml:space="preserve">
+    <value>Last run: {0} — messages deleted: {1}, freed {2}</value>
+  </data>
+  <data name="admin.server.last_run.never" xml:space="preserve">
+    <value>Last run: never</value>
+  </data>
+  <data name="admin.server.pending" xml:space="preserve">
+    <value>Pending at next run: {0} messages, {1} attachments</value>
+  </data>
+  <data name="admin.server.run_now" xml:space="preserve">
+    <value>Clean up now</value>
+  </data>
+  <data name="admin.server.ran" xml:space="preserve">
+    <value>Cleanup done: {0} messages, {1} freed</value>
+  </data>
+  <data name="admin.server.backup" xml:space="preserve">
+    <value>Data export and import</value>
+  </data>
+  <data name="admin.server.export" xml:space="preserve">
+    <value>Export ZIP…</value>
+  </data>
+  <data name="admin.server.import" xml:space="preserve">
+    <value>Import ZIP…</value>
+  </data>
+  <data name="admin.server.exported" xml:space="preserve">
+    <value>Export saved: {0}</value>
+  </data>
+  <data name="admin.server.imported" xml:space="preserve">
+    <value>Import finished: {0} files, {1} rows</value>
+  </data>
+  <data name="admin.server.export_io" xml:space="preserve">
+    <value>Failed to save the archive</value>
+  </data>
+  <data name="admin.server.import_io" xml:space="preserve">
+    <value>Failed to read the archive</value>
+  </data>
+  <data name="admin.server.import_confirm" xml:space="preserve">
+    <value>Import will replace all server data. Continue?</value>
+  </data>
+  <data name="admin.server.update" xml:space="preserve">
+    <value>Client update publishing</value>
+  </data>
+  <data name="admin.server.update_file" xml:space="preserve">
+    <value>Update file (.exe)</value>
+  </data>
+  <data name="admin.server.browse" xml:space="preserve">
+    <value>Browse…</value>
+  </data>
+  <data name="admin.update.version" xml:space="preserve">
+    <value>Version</value>
+  </data>
+  <data name="admin.update.min_version" xml:space="preserve">
+    <value>Minimum version</value>
+  </data>
+  <data name="admin.update.changelog_ru" xml:space="preserve">
+    <value>Changelog (ru)</value>
+  </data>
+  <data name="admin.update.changelog_en" xml:space="preserve">
+    <value>Changelog (en)</value>
+  </data>
+  <data name="admin.update.publish" xml:space="preserve">
+    <value>Publish</value>
+  </data>
+  <data name="admin.update.published" xml:space="preserve">
+    <value>Update {0} published</value>
+  </data>
+  <data name="admin.update.file_missing" xml:space="preserve">
+    <value>Select an update file</value>
+  </data>
+  <data name="admin.update.version_missing" xml:space="preserve">
+    <value>Specify the version</value>
+  </data>
+  <data name="admin.update.file_io" xml:space="preserve">
+    <value>Failed to read the update file</value>
+  </data>
+  <data name="admin.clients.config" xml:space="preserve">
+    <value>Cleanup configuration</value>
+  </data>
+  <data name="admin.clients.enabled" xml:space="preserve">
+    <value>Cleanup enabled</value>
+  </data>
+  <data name="admin.clients.retention" xml:space="preserve">
+    <value>Retention, days</value>
+  </data>
+  <data name="admin.clients.schedule" xml:space="preserve">
+    <value>Run at (HH:mm)</value>
+  </data>
+  <data name="admin.clients.run_when_connects" xml:space="preserve">
+    <value>Send missed cleanup on client connect</value>
+  </data>
+  <data name="admin.clients.category.message_cache" xml:space="preserve">
+    <value>Message cache</value>
+  </data>
+  <data name="admin.clients.category.emoji_history" xml:space="preserve">
+    <value>Emoji history</value>
+  </data>
+  <data name="admin.clients.category.downloaded_files" xml:space="preserve">
+    <value>Downloaded files</value>
+  </data>
+  <data name="admin.clients.category.attachment_cache" xml:space="preserve">
+    <value>Attachment cache</value>
+  </data>
+  <data name="admin.clients.category.temp_files" xml:space="preserve">
+    <value>Temporary files</value>
+  </data>
+  <data name="admin.clients.category.partial_updates" xml:space="preserve">
+    <value>Partial updates</value>
+  </data>
+  <data name="admin.clients.category.client_logs" xml:space="preserve">
+    <value>Client logs</value>
+  </data>
+  <data name="admin.clients.saved" xml:space="preserve">
+    <value>Configuration saved</value>
+  </data>
+  <data name="admin.clients.no_categories" xml:space="preserve">
+    <value>Select at least one category</value>
+  </data>
+  <data name="admin.clients.run_all" xml:space="preserve">
+    <value>Clean up now in all sessions</value>
+  </data>
+  <data name="admin.clients.run_user" xml:space="preserve">
+    <value>Clean up now for user…</value>
+  </data>
+  <data name="admin.clients.user_required" xml:space="preserve">
+    <value>Select a user</value>
+  </data>
+  <data name="admin.clients.run_sent" xml:space="preserve">
+    <value>Command sent to {0} sessions</value>
+  </data>
+  <data name="admin.clients.run_user_sent" xml:space="preserve">
+    <value>Command sent ({0}), sessions: {1}</value>
+  </data>
+  <data name="admin.clients.last_command" xml:space="preserve">
+    <value>Last command: {0} — {1} of {2} reported</value>
+  </data>
+  <data name="admin.clients.no_command" xml:space="preserve">
+    <value>No cleanup commands yet</value>
+  </data>
+  <data name="admin.clients.reports" xml:space="preserve">
+    <value>Reports by machine</value>
+  </data>
+  <data name="admin.clients.reports_empty" xml:space="preserve">
+    <value>No reports yet</value>
+  </data>
+  <data name="admin.clients.show_unreported" xml:space="preserve">
+    <value>Show sessions that did not report</value>
+  </data>
+  <data name="admin.clients.hide_unreported" xml:space="preserve">
+    <value>Hide</value>
+  </data>
+  <data name="admin.clients.unreported_count" xml:space="preserve">
+    <value>Sessions that did not report: {0}</value>
+  </data>
+  <data name="admin.clients.unreported_empty" xml:space="preserve">
+    <value>All sessions reported</value>
+  </data>
+  <data name="admin.clients.column.command" xml:space="preserve">
+    <value>Command</value>
+  </data>
+  <data name="admin.clients.column.executed" xml:space="preserve">
+    <value>Executed</value>
+  </data>
+  <data name="admin.clients.column.received" xml:space="preserve">
+    <value>Received</value>
+  </data>
+  <data name="admin.clients.column.freed" xml:space="preserve">
+    <value>Freed</value>
+  </data>
+  <data name="admin.clients.column.errors" xml:space="preserve">
+    <value>Errors</value>
+  </data>
+  <data name="admin.clients.column.reported" xml:space="preserve">
+    <value>Reported</value>
+  </data>
+  <data name="admin.clients.yes" xml:space="preserve">
+    <value>yes</value>
+  </data>
+  <data name="admin.clients.no" xml:space="preserve">
+    <value>no</value>
+  </data>
 </root>
