@@ -15,12 +15,14 @@ public sealed class MessageService
     private readonly MessageRepository _messages;
     private readonly GroupRepository _groups;
     private readonly UserRepository _users;
+    private readonly ReceiptService _receipts;
 
-    public MessageService(MessageRepository messages, GroupRepository groups, UserRepository users)
+    public MessageService(MessageRepository messages, GroupRepository groups, UserRepository users, ReceiptService receipts)
     {
         _messages = messages;
         _groups = groups;
         _users = users;
+        _receipts = receipts;
     }
 
     /// <summary>Отправить текстовое сообщение в группу.</summary>
@@ -40,6 +42,10 @@ public sealed class MessageService
             Text = text,
             CreatedAt = TimeUtil.NowIso()
         }, ct).ConfigureAwait(false);
+
+        // Начальные статусы: отправитель — read, остальные участники — sent.
+        var memberIds = await _groups.GetMemberIdsAsync(groupId, ct).ConfigureAwait(false);
+        await _receipts.CreateForMessageAsync(id, userId, memberIds, ct).ConfigureAwait(false);
 
         var dto = await BuildDtoAsync(id, ct).ConfigureAwait(false);
         if (dto is not null) dto.ClientMessageId = clientMessageId;
@@ -109,6 +115,14 @@ public sealed class MessageService
         {
             var user = await _users.GetByIdAsync(userId, ct).ConfigureAwait(false);
             dto.UserName = user?.DisplayName ?? user?.Username;
+        }
+
+        // Статусы доставки/прочтения (у системных событий их нет).
+        if (row.Kind != "system")
+        {
+            var (receipts, status) = await _receipts.GetForDtoAsync(row.Id, row.UserId, ct).ConfigureAwait(false);
+            dto.Receipts = receipts;
+            dto.Status = status;
         }
         return dto;
     }

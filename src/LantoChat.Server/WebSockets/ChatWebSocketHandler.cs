@@ -20,13 +20,15 @@ public sealed class ChatWebSocketHandler
     private readonly ConnectionManager _connections;
     private readonly TokenService _tokens;
     private readonly MessageService _messages;
+    private readonly ReceiptService _receipts;
     private readonly ILogger<ChatWebSocketHandler> _logger;
 
-    public ChatWebSocketHandler(ConnectionManager connections, TokenService tokens, MessageService messages, ILogger<ChatWebSocketHandler> logger)
+    public ChatWebSocketHandler(ConnectionManager connections, TokenService tokens, MessageService messages, ReceiptService receipts, ILogger<ChatWebSocketHandler> logger)
     {
         _connections = connections;
         _tokens = tokens;
         _messages = messages;
+        _receipts = receipts;
         _logger = logger;
     }
 
@@ -149,7 +151,11 @@ public sealed class ChatWebSocketHandler
                 await HandleSendMessageAsync(connection, json, ct).ConfigureAwait(false);
                 break;
 
-            // heartbeat, ack, reaction_toggle, cleanup_report обрабатываются на этапах 4-6 и 11.
+            case WsMessageTypes.Ack:
+                await HandleAckAsync(connection, json, ct).ConfigureAwait(false);
+                break;
+
+            // heartbeat, reaction_toggle, cleanup_report обрабатываются на этапах 5, 6 и 11.
             default:
                 _logger.LogDebug("Неизвестный тип WS-сообщения {Type} от {Username}", type, connection.Username);
                 break;
@@ -180,6 +186,34 @@ public sealed class ChatWebSocketHandler
 
         var payload = JsonDefaults.Serialize(new { type = WsMessageTypes.MessageNew, message });
         await _connections.BroadcastToGroupAsync(request.GroupId, payload, ct).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Обработка ack: подтверждение delivered/read. При изменении статусов участникам группы
+    /// рассылается message_status_changed с полным списком статусов сообщения и агрегатом.
+    /// </summary>
+    private async Task HandleAckAsync(ClientConnection connection, string json, CancellationToken ct)
+    {
+        var request = JsonDefaults.Deserialize<AckRequest>(json);
+        if (request is null) return;
+
+        var result = await _receipts.AckAsync(connection.UserId, request.MessageId, request.Status, ct).ConfigureAwait(false);
+        if (result.Error is not null)
+        {
+            await SendErrorAsync(connection, result.Error).ConfigureAwait(false);
+            return;
+        }
+        if (!result.Changed || result.Receipts is null) return;
+
+        var payload = JsonDefaults.Serialize(new
+        {
+            type = WsMessageTypes.MessageStatusChanged,
+            messageId = request.MessageId,
+            groupId = result.GroupId,
+            receipts = result.Receipts.Select(r => new { userId = r.UserId, status = r.Status, updatedAt = r.UpdatedAt }).ToList(),
+            status = result.Aggregate
+        });
+        await _connections.BroadcastToGroupAsync(result.GroupId, payload, ct).ConfigureAwait(false);
     }
 
     /// <summary>Отправить ошибку в формате WS-протокола.</summary>

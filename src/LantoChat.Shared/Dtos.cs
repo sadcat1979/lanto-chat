@@ -74,6 +74,16 @@ public sealed class MessageDto
     public List<ReactionDto>? Reactions { get; set; }
     /// <summary>Клиентский идентификатор оптимистичного сообщения (возвращается отправителю в message_new).</summary>
     public string? ClientMessageId { get; set; }
+    /// <summary>Агрегированный статус сообщения для отправителя: sent / delivered / read.</summary>
+    public string? Status { get; set; }
+}
+
+/// <summary>WS-сообщение клиента ack: подтверждение доставки или прочтения сообщения.</summary>
+public sealed class AckRequest
+{
+    public long MessageId { get; set; }
+    /// <summary>"delivered" или "read".</summary>
+    public string? Status { get; set; }
 }
 
 /// <summary>Ответ истории сообщений группы (пагинация по beforeId).</summary>
