@@ -110,6 +110,7 @@ try
     builder.Services.AddSingleton<FileStorageService>();
     builder.Services.AddSingleton<ChatWebSocketHandler>();
     builder.Services.AddSingleton<GroupService>();
+    builder.Services.AddSingleton<ClientUpdateService>();
     builder.Services.AddSingleton<BackupService>();
     builder.Services.AddSingleton<ServerCleanupService>();
     builder.Services.AddHostedService(sp => sp.GetRequiredService<ServerCleanupService>());
