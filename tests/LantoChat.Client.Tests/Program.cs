@@ -1,0 +1,130 @@
+using System.Text.Json;
+using LantoChat.Client.Services;
+using LantoChat.Shared;
+
+// Интеграционная проверка клиентского сетевого слоя против запущенного сервера LantoChat:
+// регистрация через ApiClient, подключение WebSocketClient, handshake hello, отправка и приём
+// сообщений, статусы, история. Запуск: LantoChat.Client.Tests.exe [http://localhost:7800]
+
+var baseUrl = args.Length > 0 ? args[0] : "http://localhost:7800";
+var failures = 0;
+
+void Check(string label, bool ok, string? detail = null)
+{
+    Console.WriteLine($"{(ok ? "OK  " : "FAIL")} {label}{(detail is null ? "" : " :: " + detail)}");
+    if (!ok) failures++;
+}
+
+async Task<bool> WaitUntilAsync(Func<bool> condition, int timeoutMs = 10000)
+{
+    var deadline = DateTime.UtcNow.AddMilliseconds(timeoutMs);
+    while (DateTime.UtcNow < deadline)
+    {
+        if (condition()) return true;
+        await Task.Delay(50);
+    }
+    return condition();
+}
+
+using var apiA = new ApiClient();
+using var apiU = new ApiClient();
+apiA.SetServer(baseUrl);
+apiU.SetServer(baseUrl);
+
+// 1. Регистрация
+var suffix = DateTime.UtcNow.Ticks % 1_000_000;
+var regA = await apiA.RegisterAsync(new RegisterRequest { Username = $"admin{suffix}", DisplayName = "Admin Test", Password = "secret123" });
+apiA.Token = regA.Token;
+Check("1. register admin (token, id)", regA.Token.Length > 10 && regA.User.Id > 0);
+
+var regU = await apiU.RegisterAsync(new RegisterRequest { Username = $"user{suffix}", DisplayName = "User Test", Password = "secret123" });
+apiU.Token = regU.Token;
+Check("1. register user", regU.User.Role == "user", regU.User.Role);
+
+// 2. REST: me, users, groups, history
+var me = await apiA.GetMeAsync();
+Check("2. GET me", me.Username == regA.User.Username);
+var users = await apiA.GetUsersAsync();
+Check("2. GET users", users.Count >= 2, users.Count.ToString());
+var groups = await apiA.GetGroupsAsync();
+var general = groups.FirstOrDefault(g => g.IsSystem);
+Check("2. general group first and localized key", groups.Count > 0 && groups[0].IsSystem && general?.SystemKey == "general", groups.FirstOrDefault()?.SystemKey ?? "none");
+
+var history0 = await apiA.GetHistoryAsync(general!.Id, null, 50);
+Check("2. GET history", history0.Messages is not null);
+
+// 3. WebSocket: подключение и handshake
+var wsA = new WebSocketClient();
+var wsU = new WebSocketClient();
+var connectedA = false;
+var connectedU = false;
+var messageNewForU = new TaskCompletionSource<MessageDto>(TaskCreationOptions.RunContinuationsAsynchronously);
+var statusChangedForA = new TaskCompletionSource<(long MessageId, string? Status)>(TaskCreationOptions.RunContinuationsAsynchronously);
+var errorForA = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
+
+wsA.Connected += () => connectedA = true;
+wsU.Connected += () => connectedU = true;
+wsU.MessageReceived += (type, root) =>
+{
+    if (type != WsMessageTypes.MessageNew) return;
+    var dto = root.GetProperty("message").Deserialize<MessageDto>(JsonDefaults.Options);
+    if (dto is not null && dto.Text == "Привет из теста клиента") messageNewForU.TrySetResult(dto);
+};
+wsA.MessageReceived += (type, root) =>
+{
+    if (type == WsMessageTypes.MessageStatusChanged)
+    {
+        statusChangedForA.TrySetResult((root.GetProperty("messageId").GetInt64(), root.GetProperty("status").GetString()));
+    }
+    if (type == WsMessageTypes.Error)
+    {
+        errorForA.TrySetResult(root.TryGetProperty("error", out var e) ? e.GetString() ?? "" : "");
+    }
+};
+
+await wsA.StartAsync(apiA.WebSocketUrl, apiA.Token!);
+await wsU.StartAsync(apiU.WebSocketUrl, apiU.Token!);
+Check("3. ws admin connected", await WaitUntilAsync(() => connectedA), apiA.WebSocketUrl);
+Check("3. ws user connected", await WaitUntilAsync(() => connectedU));
+Check("3. welcome sessionId received", await WaitUntilAsync(() => !string.IsNullOrEmpty(wsA.SessionId) && !string.IsNullOrEmpty(wsU.SessionId)));
+
+// 4. Отправка текста от admin: user1 получает message_new с clientMessageId
+var clientId = Guid.NewGuid().ToString("N");
+await wsA.SendAsync(new { type = WsMessageTypes.SendMessage, groupId = general.Id, text = "Привет из теста клиента", clientMessageId = clientId });
+var received = await Task.WhenAny(messageNewForU.Task, Task.Delay(5000)) == messageNewForU.Task ? messageNewForU.Task.Result : null;
+Check("4. message_new delivered to user", received is not null && received.Text == "Привет из теста клиента", received?.Text ?? "timeout");
+
+// 5. Ack read от user1 → admin получает message_status_changed read
+if (received is not null)
+{
+    await wsU.SendAsync(new { type = WsMessageTypes.Ack, messageId = received.Id, status = "read" });
+    var changed = await Task.WhenAny(statusChangedForA.Task, Task.Delay(5000)) == statusChangedForA.Task ? statusChangedForA.Task.Result : default;
+    Check("5. status changed to read", changed.Status == "read" && changed.MessageId == received.Id, $"{changed.Status}");
+}
+
+// 6. История содержит отправленное сообщение со статусом read
+var history1 = await apiA.GetHistoryAsync(general.Id, null, 50);
+var last = history1.Messages.LastOrDefault(m => m.Id == received?.Id);
+Check("6. history has message with read status", last is not null && last.Status == "read", last?.Status ?? "missing");
+
+// 7. Ошибка отправки (несуществующая группа) → error с clientMessageId
+var badClientId = Guid.NewGuid().ToString("N");
+await wsA.SendAsync(new { type = WsMessageTypes.SendMessage, groupId = 999999, text = "x", clientMessageId = badClientId });
+var err = await Task.WhenAny(errorForA.Task, Task.Delay(5000)) == errorForA.Task ? errorForA.Task.Result : null;
+Check("7. error for unknown group", err == ErrorKeys.GroupNotFound, err ?? "timeout");
+
+// 8. Автопереподключение: останавливаем WS, ждём Disconnected, запускаем снова
+var disconnected = false;
+wsA.Disconnected += () => disconnected = true;
+await wsA.StopAsync();
+Check("8. disconnected event", await WaitUntilAsync(() => disconnected, 3000));
+var reconnected = false;
+wsA.Connected += () => reconnected = true;
+await wsA.StartAsync(apiA.WebSocketUrl, apiA.Token!);
+Check("8. reconnect", await WaitUntilAsync(() => reconnected, 10000));
+
+await wsA.StopAsync();
+await wsU.StopAsync();
+
+Console.WriteLine(failures == 0 ? "ALL PASSED" : $"FAILED: {failures}");
+return failures == 0 ? 0 : 1;

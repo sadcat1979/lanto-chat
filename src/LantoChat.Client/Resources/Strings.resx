@@ -85,4 +85,209 @@
   <data name="tray.exit" xml:space="preserve">
     <value>Выход</value>
   </data>
+
+  <!-- Окно входа -->
+  <data name="login.title" xml:space="preserve">
+    <value>Вход в LantoChat</value>
+  </data>
+  <data name="login.server" xml:space="preserve">
+    <value>Сервер</value>
+  </data>
+  <data name="login.server_hint" xml:space="preserve">
+    <value>Например, http://192.168.1.10:7800</value>
+  </data>
+  <data name="login.username" xml:space="preserve">
+    <value>Логин</value>
+  </data>
+  <data name="login.display_name" xml:space="preserve">
+    <value>Отображаемое имя</value>
+  </data>
+  <data name="login.password" xml:space="preserve">
+    <value>Пароль</value>
+  </data>
+  <data name="login.sign_in" xml:space="preserve">
+    <value>Войти</value>
+  </data>
+  <data name="login.sign_up" xml:space="preserve">
+    <value>Зарегистрироваться</value>
+  </data>
+  <data name="login.signing_in" xml:space="preserve">
+    <value>Вход…</value>
+  </data>
+  <data name="login.registering" xml:space="preserve">
+    <value>Регистрация…</value>
+  </data>
+  <data name="login.hint" xml:space="preserve">
+    <value>Первый зарегистрированный пользователь становится администратором сервера.</value>
+  </data>
+  <data name="login.error_server" xml:space="preserve">
+    <value>Не удалось подключиться к серверу</value>
+  </data>
+
+  <!-- Главное окно -->
+  <data name="main.chats" xml:space="preserve">
+    <value>Чаты</value>
+  </data>
+  <data name="main.load_more" xml:space="preserve">
+    <value>Загрузить ещё</value>
+  </data>
+  <data name="main.message_placeholder" xml:space="preserve">
+    <value>Сообщение…</value>
+  </data>
+  <data name="main.send" xml:space="preserve">
+    <value>Отправить</value>
+  </data>
+  <data name="main.connected" xml:space="preserve">
+    <value>Подключено</value>
+  </data>
+  <data name="main.connecting" xml:space="preserve">
+    <value>Подключение…</value>
+  </data>
+  <data name="main.disconnected" xml:space="preserve">
+    <value>Нет соединения</value>
+  </data>
+  <data name="main.select_chat" xml:space="preserve">
+    <value>Выберите чат</value>
+  </data>
+  <data name="main.empty_chat" xml:space="preserve">
+    <value>Сообщений пока нет</value>
+  </data>
+  <data name="main.logout" xml:space="preserve">
+    <value>Выйти</value>
+  </data>
+  <data name="main.you" xml:space="preserve">
+    <value>Вы</value>
+  </data>
+  <data name="main.unknown_user" xml:space="preserve">
+    <value>Неизвестный</value>
+  </data>
+  <data name="main.chats_count" xml:space="preserve">
+    <value>Чатов: {0}</value>
+  </data>
+
+  <!-- Системные события чатов -->
+  <data name="system.group_created" xml:space="preserve">
+    <value>{0} создал(а) чат</value>
+  </data>
+  <data name="system.user_joined" xml:space="preserve">
+    <value>{0} вступил(а) в чат</value>
+  </data>
+  <data name="system.user_left" xml:space="preserve">
+    <value>{0} покинул(а) чат</value>
+  </data>
+  <data name="system.member_added" xml:space="preserve">
+    <value>{0} добавлен(а) в чат</value>
+  </data>
+  <data name="system.member_removed" xml:space="preserve">
+    <value>{0} исключён(а) из чата</value>
+  </data>
+  <data name="system.unknown" xml:space="preserve">
+    <value>Системное событие</value>
+  </data>
+
+  <!-- Сообщения и статусы -->
+  <data name="message.deleted" xml:space="preserve">
+    <value>Сообщение удалено</value>
+  </data>
+  <data name="message.pending" xml:space="preserve">
+    <value>отправляется…</value>
+  </data>
+  <data name="message.failed" xml:space="preserve">
+    <value>не отправлено</value>
+  </data>
+  <data name="status.sent" xml:space="preserve">
+    <value>отправлено</value>
+  </data>
+  <data name="status.delivered" xml:space="preserve">
+    <value>доставлено</value>
+  </data>
+  <data name="status.read" xml:space="preserve">
+    <value>прочитано</value>
+  </data>
+
+  <!-- Ошибки API (ключи ErrorKeys с префиксом error.) -->
+  <data name="error.auth.unauthorized" xml:space="preserve">
+    <value>Требуется вход в систему</value>
+  </data>
+  <data name="error.auth.forbidden" xml:space="preserve">
+    <value>Недостаточно прав</value>
+  </data>
+  <data name="error.auth.invalid_credentials" xml:space="preserve">
+    <value>Неверный логин или пароль</value>
+  </data>
+  <data name="error.user.not_found" xml:space="preserve">
+    <value>Пользователь не найден</value>
+  </data>
+  <data name="error.user.username_taken" xml:space="preserve">
+    <value>Логин уже занят</value>
+  </data>
+  <data name="error.user.username_invalid" xml:space="preserve">
+    <value>Логин: 3–32 символа, буквы, цифры, «_», «.», «-»</value>
+  </data>
+  <data name="error.user.password_too_short" xml:space="preserve">
+    <value>Пароль должен быть не короче 6 символов</value>
+  </data>
+  <data name="error.group.not_found" xml:space="preserve">
+    <value>Чат не найден</value>
+  </data>
+  <data name="error.group.cannot_leave_system" xml:space="preserve">
+    <value>Нельзя покинуть общий чат</value>
+  </data>
+  <data name="error.group.cannot_delete_system" xml:space="preserve">
+    <value>Нельзя удалить общий чат</value>
+  </data>
+  <data name="error.group.cannot_rename_system" xml:space="preserve">
+    <value>Нельзя переименовать общий чат</value>
+  </data>
+  <data name="error.group.name_required" xml:space="preserve">
+    <value>Укажите название чата</value>
+  </data>
+  <data name="error.group.not_member" xml:space="preserve">
+    <value>Вы не участник этого чата</value>
+  </data>
+  <data name="error.message.not_found" xml:space="preserve">
+    <value>Сообщение не найдено</value>
+  </data>
+  <data name="error.attachment.not_found" xml:space="preserve">
+    <value>Вложение не найдено</value>
+  </data>
+  <data name="error.file.integrity_failed" xml:space="preserve">
+    <value>Файл повреждён при передаче (не совпала контрольная сумма)</value>
+  </data>
+  <data name="error.file.too_large" xml:space="preserve">
+    <value>Файл слишком большой</value>
+  </data>
+  <data name="error.upload.not_found" xml:space="preserve">
+    <value>Загрузка не найдена</value>
+  </data>
+  <data name="error.upload.incomplete" xml:space="preserve">
+    <value>Загрузка не завершена</value>
+  </data>
+  <data name="error.session.not_found" xml:space="preserve">
+    <value>Сессия не найдена</value>
+  </data>
+  <data name="error.session.terminated" xml:space="preserve">
+    <value>Сессия завершена администратором</value>
+  </data>
+  <data name="error.session.limit_reached" xml:space="preserve">
+    <value>Достигнут лимит одновременных сессий</value>
+  </data>
+  <data name="error.session.none_active" xml:space="preserve">
+    <value>Нет активных сессий</value>
+  </data>
+  <data name="error.update.not_found" xml:space="preserve">
+    <value>Обновление не найдено</value>
+  </data>
+  <data name="error.update.version_invalid" xml:space="preserve">
+    <value>Некорректная версия обновления</value>
+  </data>
+  <data name="error.validation.failed" xml:space="preserve">
+    <value>Проверьте введённые данные</value>
+  </data>
+  <data name="error.client.version_unsupported" xml:space="preserve">
+    <value>Версия клиента не поддерживается сервером</value>
+  </data>
+  <data name="error.server.internal_error" xml:space="preserve">
+    <value>Ошибка сервера</value>
+  </data>
 </root>

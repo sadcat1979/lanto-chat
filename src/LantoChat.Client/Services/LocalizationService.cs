@@ -61,6 +61,17 @@ public sealed class LocalizationService : INotifyPropertyChanged
         }
     }
 
+    /// <summary>Локализовать ключ ошибки API (ErrorKeys, например "auth.invalid_credentials").</summary>
+    public string Error(string? errorKey)
+    {
+        if (string.IsNullOrEmpty(errorKey)) return string.Empty;
+        var text = ResourceManager.GetString("error." + errorKey, _currentCulture);
+        return text ?? errorKey;
+    }
+
+    /// <summary>Статический помощник для кода: локализовать ключ ошибки API.</summary>
+    public static string TE(string? errorKey) => Instance.Error(errorKey);
+
     /// <summary>Статический помощник для кода: локализовать ключ в текущем языке.</summary>
     public static string T(string key) => Instance.Get(key);
 

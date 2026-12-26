@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <root>
-  <!-- English localization of LantoChat client. -->
+  <!-- English resources for the LantoChat client UI. -->
   <resheader name="resmimetype">
     <value>text/microsoft-resx</value>
   </resheader>
@@ -84,5 +84,210 @@
   </data>
   <data name="tray.exit" xml:space="preserve">
     <value>Exit</value>
+  </data>
+
+  <!-- Login window -->
+  <data name="login.title" xml:space="preserve">
+    <value>Sign in to LantoChat</value>
+  </data>
+  <data name="login.server" xml:space="preserve">
+    <value>Server</value>
+  </data>
+  <data name="login.server_hint" xml:space="preserve">
+    <value>e.g. http://192.168.1.10:7800</value>
+  </data>
+  <data name="login.username" xml:space="preserve">
+    <value>Username</value>
+  </data>
+  <data name="login.display_name" xml:space="preserve">
+    <value>Display name</value>
+  </data>
+  <data name="login.password" xml:space="preserve">
+    <value>Password</value>
+  </data>
+  <data name="login.sign_in" xml:space="preserve">
+    <value>Sign in</value>
+  </data>
+  <data name="login.sign_up" xml:space="preserve">
+    <value>Sign up</value>
+  </data>
+  <data name="login.signing_in" xml:space="preserve">
+    <value>Signing in…</value>
+  </data>
+  <data name="login.registering" xml:space="preserve">
+    <value>Signing up…</value>
+  </data>
+  <data name="login.hint" xml:space="preserve">
+    <value>The first registered user becomes the server administrator.</value>
+  </data>
+  <data name="login.error_server" xml:space="preserve">
+    <value>Could not connect to the server</value>
+  </data>
+
+  <!-- Main window -->
+  <data name="main.chats" xml:space="preserve">
+    <value>Chats</value>
+  </data>
+  <data name="main.load_more" xml:space="preserve">
+    <value>Load more</value>
+  </data>
+  <data name="main.message_placeholder" xml:space="preserve">
+    <value>Message…</value>
+  </data>
+  <data name="main.send" xml:space="preserve">
+    <value>Send</value>
+  </data>
+  <data name="main.connected" xml:space="preserve">
+    <value>Connected</value>
+  </data>
+  <data name="main.connecting" xml:space="preserve">
+    <value>Connecting…</value>
+  </data>
+  <data name="main.disconnected" xml:space="preserve">
+    <value>Disconnected</value>
+  </data>
+  <data name="main.select_chat" xml:space="preserve">
+    <value>Select a chat</value>
+  </data>
+  <data name="main.empty_chat" xml:space="preserve">
+    <value>No messages yet</value>
+  </data>
+  <data name="main.logout" xml:space="preserve">
+    <value>Sign out</value>
+  </data>
+  <data name="main.you" xml:space="preserve">
+    <value>You</value>
+  </data>
+  <data name="main.unknown_user" xml:space="preserve">
+    <value>Unknown</value>
+  </data>
+  <data name="main.chats_count" xml:space="preserve">
+    <value>Chats: {0}</value>
+  </data>
+
+  <!-- Chat system events -->
+  <data name="system.group_created" xml:space="preserve">
+    <value>{0} created the chat</value>
+  </data>
+  <data name="system.user_joined" xml:space="preserve">
+    <value>{0} joined the chat</value>
+  </data>
+  <data name="system.user_left" xml:space="preserve">
+    <value>{0} left the chat</value>
+  </data>
+  <data name="system.member_added" xml:space="preserve">
+    <value>{0} was added to the chat</value>
+  </data>
+  <data name="system.member_removed" xml:space="preserve">
+    <value>{0} was removed from the chat</value>
+  </data>
+  <data name="system.unknown" xml:space="preserve">
+    <value>System event</value>
+  </data>
+
+  <!-- Messages and statuses -->
+  <data name="message.deleted" xml:space="preserve">
+    <value>Message deleted</value>
+  </data>
+  <data name="message.pending" xml:space="preserve">
+    <value>sending…</value>
+  </data>
+  <data name="message.failed" xml:space="preserve">
+    <value>not sent</value>
+  </data>
+  <data name="status.sent" xml:space="preserve">
+    <value>sent</value>
+  </data>
+  <data name="status.delivered" xml:space="preserve">
+    <value>delivered</value>
+  </data>
+  <data name="status.read" xml:space="preserve">
+    <value>read</value>
+  </data>
+
+  <!-- API errors (ErrorKeys with "error." prefix) -->
+  <data name="error.auth.unauthorized" xml:space="preserve">
+    <value>Sign in required</value>
+  </data>
+  <data name="error.auth.forbidden" xml:space="preserve">
+    <value>Access denied</value>
+  </data>
+  <data name="error.auth.invalid_credentials" xml:space="preserve">
+    <value>Invalid username or password</value>
+  </data>
+  <data name="error.user.not_found" xml:space="preserve">
+    <value>User not found</value>
+  </data>
+  <data name="error.user.username_taken" xml:space="preserve">
+    <value>Username is already taken</value>
+  </data>
+  <data name="error.user.username_invalid" xml:space="preserve">
+    <value>Username: 3–32 characters, letters, digits, "_", ".", "-"</value>
+  </data>
+  <data name="error.user.password_too_short" xml:space="preserve">
+    <value>Password must be at least 6 characters long</value>
+  </data>
+  <data name="error.group.not_found" xml:space="preserve">
+    <value>Chat not found</value>
+  </data>
+  <data name="error.group.cannot_leave_system" xml:space="preserve">
+    <value>You cannot leave the general chat</value>
+  </data>
+  <data name="error.group.cannot_delete_system" xml:space="preserve">
+    <value>The general chat cannot be deleted</value>
+  </data>
+  <data name="error.group.cannot_rename_system" xml:space="preserve">
+    <value>The general chat cannot be renamed</value>
+  </data>
+  <data name="error.group.name_required" xml:space="preserve">
+    <value>Enter a chat name</value>
+  </data>
+  <data name="error.group.not_member" xml:space="preserve">
+    <value>You are not a member of this chat</value>
+  </data>
+  <data name="error.message.not_found" xml:space="preserve">
+    <value>Message not found</value>
+  </data>
+  <data name="error.attachment.not_found" xml:space="preserve">
+    <value>Attachment not found</value>
+  </data>
+  <data name="error.file.integrity_failed" xml:space="preserve">
+    <value>The file was corrupted in transit (checksum mismatch)</value>
+  </data>
+  <data name="error.file.too_large" xml:space="preserve">
+    <value>The file is too large</value>
+  </data>
+  <data name="error.upload.not_found" xml:space="preserve">
+    <value>Upload not found</value>
+  </data>
+  <data name="error.upload.incomplete" xml:space="preserve">
+    <value>Upload is not complete</value>
+  </data>
+  <data name="error.session.not_found" xml:space="preserve">
+    <value>Session not found</value>
+  </data>
+  <data name="error.session.terminated" xml:space="preserve">
+    <value>The session was terminated by an administrator</value>
+  </data>
+  <data name="error.session.limit_reached" xml:space="preserve">
+    <value>Concurrent session limit reached</value>
+  </data>
+  <data name="error.session.none_active" xml:space="preserve">
+    <value>No active sessions</value>
+  </data>
+  <data name="error.update.not_found" xml:space="preserve">
+    <value>Update not found</value>
+  </data>
+  <data name="error.update.version_invalid" xml:space="preserve">
+    <value>Invalid update version</value>
+  </data>
+  <data name="error.validation.failed" xml:space="preserve">
+    <value>Please check the entered data</value>
+  </data>
+  <data name="error.client.version_unsupported" xml:space="preserve">
+    <value>The client version is not supported by the server</value>
+  </data>
+  <data name="error.server.internal_error" xml:space="preserve">
+    <value>Server error</value>
   </data>
 </root>

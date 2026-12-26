@@ -1,0 +1,454 @@
+using System.Collections.ObjectModel;
+using System.Collections.Specialized;
+using System.Text.Json;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using LantoChat.Client.Models;
+using LantoChat.Client.Services;
+using LantoChat.Shared;
+
+namespace LantoChat.Client.ViewModels;
+
+/// <summary>
+/// Модель представления главного окна: список чатов, лента сообщений выбранного чата,
+/// отправка и приём сообщений через WebSocket, история с пагинацией, счётчики непрочитанных.
+/// </summary>
+public sealed partial class MainViewModel : ObservableObject
+{
+    private readonly ApiClient _api;
+    private readonly WebSocketClient _ws;
+    private readonly AuthState _auth;
+    private readonly SynchronizationContext? _ui;
+
+    private static LocalizationService Loc => LocalizationService.Instance;
+
+    public MainViewModel(ApiClient api, WebSocketClient ws, AuthState auth)
+    {
+        _api = api;
+        _ws = ws;
+        _auth = auth;
+        _ui = SynchronizationContext.Current;
+
+        UserDisplayName = string.IsNullOrEmpty(auth.DisplayName) ? auth.Username : auth.DisplayName;
+        Messages.CollectionChanged += OnMessagesChanged;
+
+        _ws.Connected += OnWsConnected;
+        _ws.Disconnected += OnWsDisconnected;
+        _ws.MessageReceived += OnWsMessage;
+        _ws.SessionTerminated += OnSessionTerminated;
+        Loc.LanguageChanged += OnLanguageChanged;
+    }
+
+    /// <summary>Чаты пользователя (системный — первым, как их отдаёт сервер).</summary>
+    public ObservableCollection<GroupItemViewModel> Groups { get; } = new();
+
+    /// <summary>Сообщения выбранного чата в хронологическом порядке.</summary>
+    public ObservableCollection<MessageItemViewModel> Messages { get; } = new();
+
+    [ObservableProperty]
+    private GroupItemViewModel? _selectedGroup;
+
+    [ObservableProperty]
+    private string _draft = "";
+
+    [ObservableProperty]
+    private bool _hasMore;
+
+    [ObservableProperty]
+    private bool _isLoadingHistory;
+
+    [ObservableProperty]
+    private bool _isConnected;
+
+    [ObservableProperty]
+    private string _errorMessage = "";
+
+    [ObservableProperty]
+    private string _userDisplayName = "";
+
+    /// <summary>Пользователь вышел из учётной записи (кнопка «Выйти»).</summary>
+    public event Action? LogoutRequested;
+
+    /// <summary>Сессия завершена администратором.</summary>
+    public event Action? TerminatedByAdmin;
+
+    // ---------- Вычисляемые свойства для XAML ----------
+
+    public string Title => $"{Loc["app.title"]} — {UserDisplayName}";
+
+    public string ConnectionText => Loc[IsConnected ? "main.connected" : "main.disconnected"];
+
+    public string SelectedGroupTitle => SelectedGroup?.DisplayName ?? Loc["main.select_chat"];
+
+    public string SelectedGroupOnline => SelectedGroup?.OnlineText ?? "";
+
+    public bool HasSelectedGroup => SelectedGroup is not null;
+
+    public bool HasMessages => Messages.Count > 0;
+
+    public bool IsEmptyChat => SelectedGroup is not null && Messages.Count == 0 && !IsLoadingHistory;
+
+    public bool ShowLoadMore => HasMore && !IsLoadingHistory;
+
+    partial void OnIsConnectedChanged(bool value) => OnPropertyChanged(nameof(ConnectionText));
+
+    partial void OnHasMoreChanged(bool value) => OnPropertyChanged(nameof(ShowLoadMore));
+
+    partial void OnIsLoadingHistoryChanged(bool value)
+    {
+        OnPropertyChanged(nameof(ShowLoadMore));
+        OnPropertyChanged(nameof(IsEmptyChat));
+    }
+
+    partial void OnSelectedGroupChanged(GroupItemViewModel? value)
+    {
+        OnPropertyChanged(nameof(SelectedGroupTitle));
+        OnPropertyChanged(nameof(SelectedGroupOnline));
+        OnPropertyChanged(nameof(HasSelectedGroup));
+        OnPropertyChanged(nameof(IsEmptyChat));
+        if (value is not null) _ = LoadHistoryAsync(reset: true);
+    }
+
+    private void OnMessagesChanged(object? sender, NotifyCollectionChangedEventArgs e)
+    {
+        OnPropertyChanged(nameof(HasMessages));
+        OnPropertyChanged(nameof(IsEmptyChat));
+    }
+
+    // ---------- Запуск ----------
+
+    /// <summary>Запустить WebSocket-клиент и загрузить список чатов.</summary>
+    public async Task StartAsync()
+    {
+        _ = _ws.StartAsync(_api.WebSocketUrl, _api.Token ?? "");
+        await LoadGroupsAsync();
+    }
+
+    /// <summary>Загрузить список чатов и слить его с текущим (сохраняя выбранный чат).</summary>
+    public async Task LoadGroupsAsync()
+    {
+        try
+        {
+            var groups = await _api.GetGroupsAsync().ConfigureAwait(false);
+            Post(() =>
+            {
+                MergeGroups(groups);
+                if (SelectedGroup is null && Groups.Count > 0)
+                    SelectedGroup = Groups[0];
+            });
+        }
+        catch (ApiException ex)
+        {
+            SetError(ex.LocalizedMessage);
+        }
+        catch (Exception)
+        {
+            SetError(LocalizationService.TE(ErrorKeys.InternalError));
+        }
+    }
+
+    private void MergeGroups(List<GroupDto> groups)
+    {
+        // Удаляем чаты, которых больше нет.
+        foreach (var existing in Groups.Where(g => groups.All(n => n.Id != g.Id)).ToList())
+            Groups.Remove(existing);
+
+        // Обновляем существующие и добавляем новые в порядке сервера.
+        for (var i = 0; i < groups.Count; i++)
+        {
+            var dto = groups[i];
+            var vm = Groups.FirstOrDefault(g => g.Id == dto.Id);
+            if (vm is null)
+            {
+                vm = new GroupItemViewModel(dto);
+                Groups.Insert(Math.Min(i, Groups.Count), vm);
+            }
+            else
+            {
+                vm.Update(dto);
+                var current = Groups.IndexOf(vm);
+                if (current != i) Groups.Move(current, i);
+            }
+        }
+
+        // Если выбранного чата больше нет — сбрасываем выбор.
+        if (SelectedGroup is not null && Groups.All(g => g.Id != SelectedGroup.Id))
+        {
+            SelectedGroup = null;
+            Messages.Clear();
+            HasMore = false;
+        }
+    }
+
+    // ---------- История и прочтение ----------
+
+    /// <summary>Загрузить историю выбранного чата: reset = true — последняя страница, false — более старые.</summary>
+    private async Task LoadHistoryAsync(bool reset)
+    {
+        var group = SelectedGroup;
+        if (group is null || IsLoadingHistory) return;
+
+        IsLoadingHistory = true;
+        try
+        {
+            long? beforeId = reset ? null : (Messages.Count > 0 ? Messages[0].Id : (long?)null);
+            var history = await _api.GetHistoryAsync(group.Id, beforeId, 50).ConfigureAwait(false);
+
+            Post(() =>
+            {
+                if (SelectedGroup?.Id != group.Id) return;
+                if (reset) Messages.Clear();
+
+                var items = history.Messages.Select(m => new MessageItemViewModel(m, _auth.UserId)).ToList();
+                if (reset)
+                {
+                    foreach (var item in items) Messages.Add(item);
+                }
+                else
+                {
+                    for (var i = items.Count - 1; i >= 0; i--) Messages.Insert(0, items[i]);
+                }
+                HasMore = history.HasMore;
+            });
+
+            await MarkVisibleReadAsync(group.Id).ConfigureAwait(false);
+        }
+        catch (ApiException ex)
+        {
+            SetError(ex.LocalizedMessage);
+        }
+        finally
+        {
+            IsLoadingHistory = false;
+        }
+    }
+
+    [RelayCommand]
+    private Task LoadMoreAsync() => LoadHistoryAsync(reset: false);
+
+    /// <summary>Отметить все видимые входящие сообщения чата прочитанными (ack read).</summary>
+    private async Task MarkVisibleReadAsync(long groupId)
+    {
+        if (SelectedGroup?.Id != groupId) return;
+        foreach (var message in Messages)
+        {
+            if (message.Id <= 0 || message.IsOwn || message.IsSystem) continue;
+            var myReceipt = message.Dto?.Receipts?.FirstOrDefault(r => r.UserId == _auth.UserId);
+            if (myReceipt is not null && myReceipt.Status == "read") continue;
+            await SendAckAsync(message.Id, "read").ConfigureAwait(false);
+        }
+    }
+
+    private Task SendAckAsync(long messageId, string status) =>
+        _ws.SendAsync(new { type = WsMessageTypes.Ack, messageId, status });
+
+    // ---------- Отправка ----------
+
+    [RelayCommand]
+    private async Task SendAsync()
+    {
+        var group = SelectedGroup;
+        var text = Draft?.Trim() ?? "";
+        if (group is null || text.Length == 0) return;
+
+        if (text.Length > 8000)
+        {
+            SetError(LocalizationService.TE(ErrorKeys.ValidationFailed));
+            return;
+        }
+
+        var clientId = Guid.NewGuid().ToString("N");
+        var optimistic = new MessageItemViewModel(new MessageDto
+        {
+            Id = 0,
+            GroupId = group.Id,
+            UserId = _auth.UserId,
+            UserName = UserDisplayName,
+            Kind = "text",
+            Text = text,
+            CreatedAt = DateTime.UtcNow.ToString("yyyy-MM-ddTHH:mm:ss.fffZ"),
+            ClientMessageId = clientId
+        }, _auth.UserId, pending: true);
+
+        Messages.Add(optimistic);
+        Draft = "";
+        ErrorMessage = "";
+
+        // При отсутствии соединения сообщение попадёт в очередь и уйдёт после переподключения.
+        await _ws.SendAsync(new
+        {
+            type = WsMessageTypes.SendMessage,
+            groupId = group.Id,
+            text,
+            clientMessageId = clientId
+        }, queueIfOffline: true);
+    }
+
+    [RelayCommand]
+    private void Logout() => LogoutRequested?.Invoke();
+
+    // ---------- События WebSocket ----------
+
+    private void OnWsConnected() => Post(() =>
+    {
+        IsConnected = true;
+        _ = LoadGroupsAsync();
+    });
+
+    private void OnWsDisconnected() => Post(() => IsConnected = false);
+
+    private void OnSessionTerminated() => Post(() => TerminatedByAdmin?.Invoke());
+
+    private void OnWsMessage(string type, JsonElement root)
+    {
+        try
+        {
+            switch (type)
+            {
+                case WsMessageTypes.MessageNew:
+                    if (root.TryGetProperty("message", out var messageEl))
+                    {
+                        var dto = messageEl.Deserialize<MessageDto>(JsonDefaults.Options);
+                        if (dto is not null) Post(() => HandleMessageNew(dto));
+                    }
+                    break;
+
+                case WsMessageTypes.UnreadChanged:
+                    if (root.TryGetProperty("groupId", out var gidEl) && root.TryGetProperty("unreadCount", out var countEl))
+                    {
+                        var gid = gidEl.GetInt64();
+                        var count = countEl.GetInt32();
+                        Post(() => SetUnread(gid, count));
+                    }
+                    break;
+
+                case WsMessageTypes.GroupMembershipChanged:
+                    _ = LoadGroupsAsync();
+                    break;
+
+                case WsMessageTypes.MessageStatusChanged:
+                    if (root.TryGetProperty("messageId", out var midEl) && root.TryGetProperty("status", out var stEl))
+                    {
+                        var mid = midEl.GetInt64();
+                        var status = stEl.GetString();
+                        Post(() => ApplyStatus(mid, status));
+                    }
+                    break;
+
+                case WsMessageTypes.Error:
+                    if (root.TryGetProperty("error", out var errEl))
+                    {
+                        var key = errEl.GetString();
+                        var clientId = root.TryGetProperty("clientMessageId", out var cidEl) ? cidEl.GetString() : null;
+                        Post(() => HandleWsError(key, clientId));
+                    }
+                    break;
+            }
+        }
+        catch (JsonException)
+        {
+            // Некорректное сообщение сервера игнорируем.
+        }
+    }
+
+    private void HandleMessageNew(MessageDto dto)
+    {
+        if (dto.Kind == "system")
+        {
+            if (SelectedGroup?.Id == dto.GroupId) AppendMessage(dto);
+            return;
+        }
+
+        var isOwn = dto.UserId == _auth.UserId;
+        if (isOwn)
+        {
+            // Подтверждение оптимистичного сообщения: ищем по clientMessageId.
+            var pending = Messages.FirstOrDefault(m => m.ClientMessageId == dto.ClientMessageId && m.IsPending);
+            if (pending is not null && SelectedGroup?.Id == dto.GroupId)
+            {
+                pending.Apply(dto);
+                return;
+            }
+            if (SelectedGroup?.Id == dto.GroupId) AppendMessage(dto);
+            return;
+        }
+
+        if (SelectedGroup?.Id == dto.GroupId)
+        {
+            AppendMessage(dto);
+            _ = SendAckAsync(dto.Id, "read");
+        }
+        else
+        {
+            var group = Groups.FirstOrDefault(g => g.Id == dto.GroupId);
+            if (group is not null) group.UnreadCount++;
+            _ = SendAckAsync(dto.Id, "delivered");
+        }
+    }
+
+    private void AppendMessage(MessageDto dto)
+    {
+        var existing = dto.Id > 0 ? Messages.FirstOrDefault(m => m.Id == dto.Id) : null;
+        if (existing is not null)
+        {
+            existing.Apply(dto);
+            return;
+        }
+        Messages.Add(new MessageItemViewModel(dto, _auth.UserId));
+    }
+
+    private void SetUnread(long groupId, int count)
+    {
+        var group = Groups.FirstOrDefault(g => g.Id == groupId);
+        if (group is not null) group.UnreadCount = count;
+    }
+
+    private void ApplyStatus(long messageId, string? status)
+    {
+        var message = Messages.FirstOrDefault(m => m.Id == messageId);
+        message?.ApplyStatus(status);
+    }
+
+    private void HandleWsError(string? errorKey, string? clientMessageId)
+    {
+        if (!string.IsNullOrEmpty(clientMessageId))
+        {
+            var pending = Messages.FirstOrDefault(m => m.ClientMessageId == clientMessageId);
+            pending?.MarkFailed();
+        }
+        if (!string.IsNullOrEmpty(errorKey)) ErrorMessage = LocalizationService.TE(errorKey);
+    }
+
+    // ---------- Смена языка ----------
+
+    private void OnLanguageChanged(object? sender, EventArgs e)
+    {
+        Post(() =>
+        {
+            OnPropertyChanged(nameof(Title));
+            OnPropertyChanged(nameof(ConnectionText));
+            OnPropertyChanged(nameof(SelectedGroupTitle));
+            OnPropertyChanged(nameof(SelectedGroupOnline));
+            foreach (var group in Groups) group.RefreshLocalization();
+            foreach (var message in Messages) message.RefreshLocalization();
+        });
+    }
+
+    // ---------- Вспомогательное ----------
+
+    private void Post(Action action)
+    {
+        if (_ui is null)
+        {
+            action();
+            return;
+        }
+        _ui.Post(_ =>
+        {
+            try { action(); }
+            catch { /* ошибка в обработчике не должна ронять приложение */ }
+        }, null);
+    }
+
+    private void SetError(string message) => Post(() => ErrorMessage = message);
+}
