@@ -28,6 +28,7 @@ public partial class App : Application
         // Язык определяется до создания окон, чтобы не было мигания строк.
         var settings = SettingsService.Instance.Load();
         LocalizationService.Instance.ApplySetting(settings.Language);
+        EmojiHistoryService.Instance.Load();
 
         _api = new ApiClient();
         _ws = new WebSocketClient();

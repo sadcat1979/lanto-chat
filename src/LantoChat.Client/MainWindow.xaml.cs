@@ -99,6 +99,26 @@ public partial class MainWindow : Window
         return result;
     }
 
+    /// <summary>Кнопка «😊»: открыть/закрыть пикер эмодзи.</summary>
+    private void OnEmojiButtonClick(object sender, RoutedEventArgs e)
+    {
+        EmojiPopup.IsOpen = !EmojiPopup.IsOpen;
+        if (EmojiPopup.IsOpen) EmojiPickerControl.Reload();
+    }
+
+    /// <summary>Эмодзи выбран в пикере: вставляем его в поле ввода в позицию курсора.</summary>
+    private void OnEmojiSelected(string emoji)
+    {
+        if (DataContext is not MainViewModel vm || !vm.HasSelectedGroup) return;
+        EmojiPopup.IsOpen = false;
+
+        var start = DraftBox.SelectionStart;
+        DraftBox.SelectedText = emoji;
+        DraftBox.SelectionStart = start + emoji.Length;
+        DraftBox.SelectionLength = 0;
+        DraftBox.Focus();
+    }
+
     /// <summary>Drag&amp;drop: принимаем только файлы и только при выбранном чате.</summary>
     private void OnDragOver(object sender, DragEventArgs e)
     {

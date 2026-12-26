@@ -338,4 +338,40 @@
   <data name="attach.size_gb" xml:space="preserve">
     <value>{0} GB</value>
   </data>
+  <data name="emoji.recent" xml:space="preserve">
+    <value>Recent</value>
+  </data>
+  <data name="emoji.no_recent" xml:space="preserve">
+    <value>No recent emojis yet</value>
+  </data>
+  <data name="emoji.smileys" xml:space="preserve">
+    <value>Smileys &amp; emotion</value>
+  </data>
+  <data name="emoji.gestures" xml:space="preserve">
+    <value>Gestures &amp; people</value>
+  </data>
+  <data name="emoji.animals" xml:space="preserve">
+    <value>Animals &amp; nature</value>
+  </data>
+  <data name="emoji.food" xml:space="preserve">
+    <value>Food &amp; drink</value>
+  </data>
+  <data name="emoji.activity" xml:space="preserve">
+    <value>Activities</value>
+  </data>
+  <data name="emoji.travel" xml:space="preserve">
+    <value>Travel &amp; places</value>
+  </data>
+  <data name="emoji.objects" xml:space="preserve">
+    <value>Objects</value>
+  </data>
+  <data name="emoji.symbols" xml:space="preserve">
+    <value>Symbols</value>
+  </data>
+  <data name="emoji.flags" xml:space="preserve">
+    <value>Flags</value>
+  </data>
+  <data name="emoji.picker" xml:space="preserve">
+    <value>Emoji</value>
+  </data>
 </root>
