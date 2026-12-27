@@ -98,22 +98,34 @@ if ((Test-Path $programsMenu) -and -not (Test-Path $serverLnk)) {
 }
 
 Write-Host "== Контекстное меню Explorer =="
-foreach ($cls in @("*\shell\LantoChatSend", "directory\shell\LantoChatSend")) {
-    $path = "HKCU:\Software\Classes\" + $cls
-    if (Test-Path $path) {
-        Remove-Item -Recurse -Force $path
-        Write-Host ("  удалён " + $path)
-    }
-}
-foreach ($base in @("*\shell", "directory\shell", "*\shellex\ContextMenuHandlers", "directory\shellex\ContextMenuHandlers")) {
-    $path = "HKCU:\Software\Classes\" + $base
-    if (-not (Test-Path $path)) { continue }
-    foreach ($name in (Get-ChildItem $path -ErrorAction SilentlyContinue | Select-Object -ExpandProperty PSChildName)) {
-        if ($name -like "LantoChat*") {
-            Remove-Item -Recurse -Force (Join-Path $path $name) -ErrorAction SilentlyContinue
-            Write-Host ("  удалён старый пункт: " + $base + "\" + $name)
+# Реестр читается через Microsoft.Win32.Registry: wildcard "*" в путях вида
+# HKCU:\Software\Classes\*\shell заставляет PowerShell-провайдер обходить все
+# тысячи ключей Classes (десятки секунд загрузки CPU, деинсталляция выглядит
+# как зависание). Здесь "*" - литеральный ключ класса файлов.
+$classes = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey("Software\Classes")
+if ($null -ne $classes) {
+    foreach ($rootName in @("*", "directory")) {
+        # Writable-открытие обязательно: DeleteSubKeyTree требует доступ на запись.
+        $root = $classes.OpenSubKey($rootName, $true)
+        if ($null -eq $root) { continue }
+        foreach ($parentPath in @("shell", "shellex\ContextMenuHandlers")) {
+            $parent = $root.OpenSubKey($parentPath)
+            if ($null -eq $parent) { continue }
+            $toRemove = @($parent.GetSubKeyNames() | Where-Object { $_ -like "LantoChat*" })
+            $parent.Close()
+            foreach ($name in $toRemove) {
+                $keyPath = $parentPath + "\" + $name
+                try {
+                    $root.DeleteSubKeyTree($keyPath, $false)
+                    Write-Host ("  удалён HKCU:\Software\Classes\" + $rootName + "\" + $keyPath)
+                } catch {
+                    Write-Host ("  не удалось удалить " + $rootName + "\" + $keyPath + ": " + $_.Exception.Message)
+                }
+            }
         }
+        $root.Close()
     }
+    $classes.Close()
 }
 
 Write-Host "== Пункт меню Windows 11 (sparse-пакет) =="
@@ -159,6 +171,22 @@ if ($PurgeData) {
         }
     }
 } else {
+    # Кэш и временные файлы клиента удаляются всегда: они не содержат настроек
+    # (settings.json/auth.json в %APPDATA%) и не восстанавливаются при
+    # переустановке. Иначе после деинсталляции остаются папки кэша.
+    Write-Host "== Очистка кэша и временных файлов =="
+    foreach ($sub in @("cache", "temp", "updates", "logs")) {
+        $dir = Join-Path (Join-Path $env:LOCALAPPDATA "LantoChat") $sub
+        if (Test-Path $dir) {
+            Remove-Item -Recurse -Force $dir -ErrorAction SilentlyContinue
+            Write-Host ("  удалена " + $dir)
+        }
+    }
+    # Если кэш был единственным содержимым - убираем и саму папку.
+    $localRoot = Join-Path $env:LOCALAPPDATA "LantoChat"
+    if ((Test-Path $localRoot) -and -not (Get-ChildItem $localRoot -Force -ErrorAction SilentlyContinue)) {
+        Remove-Item -Force $localRoot -ErrorAction SilentlyContinue
+    }
     Write-Host "== Данные пользователя сохранены (для полного удаления: uninstall-client.ps1 -PurgeData) =="
 }
 

@@ -42,6 +42,9 @@ public partial class App : Application
         LocalizationService.Instance.ApplySetting(settings.Language);
         EmojiHistoryService.Instance.Load();
 
+        // Автозапуск (по умолчанию включён): привести ключ реестра в соответствие с настройкой.
+        AutoStartService.Apply(settings.AutoStart);
+
         // Скачанное обновление могло уже быть установлено — снять флаг установки при выходе.
         UpdateInstaller.ClearPendingIfInstalled();
 

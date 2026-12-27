@@ -14,6 +14,7 @@ public sealed class TrayIconService : IDisposable
     private readonly ContextMenuStrip _menu;
     private readonly ToolStripMenuItem _openItem;
     private readonly ToolStripMenuItem _settingsItem;
+    private readonly ToolStripMenuItem _autoStartItem;
     private readonly ToolStripMenuItem _checkUpdatesItem;
     private readonly ToolStripMenuItem _languageItem;
     private readonly ToolStripMenuItem _languageRuItem;
@@ -44,6 +45,8 @@ public sealed class TrayIconService : IDisposable
 
         _openItem = new ToolStripMenuItem("", null, (_, _) => OpenRequested?.Invoke());
         _settingsItem = new ToolStripMenuItem("", null, (_, _) => SettingsRequested?.Invoke());
+        _autoStartItem = new ToolStripMenuItem("", null, (_, _) => ToggleAutoStart());
+        _autoStartItem.Checked = SettingsService.Instance.Current.AutoStart;
         _checkUpdatesItem = new ToolStripMenuItem("", null, (_, _) => CheckUpdatesRequested?.Invoke());
         _languageItem = new ToolStripMenuItem();
         _languageRuItem = new ToolStripMenuItem("", null, (_, _) => LanguageRequested?.Invoke("ru"));
@@ -55,6 +58,7 @@ public sealed class TrayIconService : IDisposable
 
         _menu.Items.Add(_openItem);
         _menu.Items.Add(_settingsItem);
+        _menu.Items.Add(_autoStartItem);
         _menu.Items.Add(_checkUpdatesItem);
         _menu.Items.Add(_languageItem);
         _menu.Items.Add(new ToolStripSeparator());
@@ -77,12 +81,23 @@ public sealed class TrayIconService : IDisposable
         var loc = LocalizationService.Instance;
         _openItem.Text = loc["tray.open"];
         _settingsItem.Text = loc["tray.settings"];
+        _autoStartItem.Text = loc["tray.autostart"];
         _checkUpdatesItem.Text = loc["tray.check_updates"];
         _languageItem.Text = loc["tray.language"];
         _languageRuItem.Text = loc["language.ru"];
         _languageEnItem.Text = loc["language.en"];
         _exitItem.Text = loc["tray.exit"];
         _icon.Text = loc["app.title"];
+    }
+
+    /// <summary>Переключить автозапуск из контекстного меню трея: ключ реестра + сохранение настройки.</summary>
+    private void ToggleAutoStart()
+    {
+        var settings = SettingsService.Instance.Current;
+        settings.AutoStart = !settings.AutoStart;
+        AutoStartService.Apply(settings.AutoStart);
+        _autoStartItem.Checked = settings.AutoStart;
+        _ = SettingsService.Instance.SaveAsync(settings);
     }
 
     /// <summary>Показать всплывающую подсказку Windows (например, «свёрнуто в трей»).</summary>

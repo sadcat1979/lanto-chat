@@ -72,6 +72,29 @@ public sealed class ApiClient : IDisposable
     public Task LogoutAsync(CancellationToken ct = default) =>
         SendNoContentAsync(HttpMethod.Post, "/api/auth/logout", null, ct);
 
+    /// <summary>Открыта ли самостоятельная регистрация (анонимный запрос формы входа).</summary>
+    public Task<RegistrationStatusResponse> GetRegistrationStatusAsync(CancellationToken ct = default) =>
+        SendAsync<RegistrationStatusResponse>(HttpMethod.Get, "/api/auth/registration-status", null, ct);
+
+    // ---------- Администрирование: настройки ----------
+
+    /// <summary>Состояние переключателя самостоятельной регистрации (GET /api/admin/settings/registration).</summary>
+    public Task<RegistrationStatusResponse> GetAdminRegistrationAsync(CancellationToken ct = default) =>
+        SendAsync<RegistrationStatusResponse>(HttpMethod.Get, "/api/admin/settings/registration", null, ct);
+
+    /// <summary>Включить/выключить самостоятельную регистрацию (PUT /api/admin/settings/registration).</summary>
+    public Task<RegistrationStatusResponse> SetAdminRegistrationAsync(bool enabled, CancellationToken ct = default) =>
+        SendAsync<RegistrationStatusResponse>(HttpMethod.Put, "/api/admin/settings/registration",
+            new RegistrationSettingRequest { Enabled = enabled }, ct);
+
+    /// <summary>Создать пользователя (POST /api/admin/users).</summary>
+    public Task<UserDto> CreateAdminUserAsync(AdminCreateUserRequest request, CancellationToken ct = default) =>
+        SendAsync<UserDto>(HttpMethod.Post, "/api/admin/users", request, ct);
+
+    /// <summary>Изменить данные пользователя: логин, имя, пароль, роль (PUT /api/admin/users/{id}).</summary>
+    public Task<UserDto> UpdateAdminUserAsync(long userId, AdminUpdateUserRequest request, CancellationToken ct = default) =>
+        SendAsync<UserDto>(HttpMethod.Put, $"/api/admin/users/{userId}", request, ct);
+
     // ---------- Пользователи ----------
 
     public Task<UserDto> GetMeAsync(CancellationToken ct = default) =>
@@ -125,6 +148,10 @@ public sealed class ApiClient : IDisposable
         if (beforeId is long before) url += $"&beforeId={before}";
         return SendAsync<HistoryResponse>(HttpMethod.Get, url, null, ct);
     }
+
+    /// <summary>Удалить сообщение: автор или администратор (DELETE /api/groups/{groupId}/messages/{messageId}).</summary>
+    public Task DeleteMessageAsync(long groupId, long messageId, CancellationToken ct = default) =>
+        SendNoContentAsync(HttpMethod.Delete, $"/api/groups/{groupId}/messages/{messageId}", null, ct);
 
     // ---------- Группы: управление (админ-панель) ----------
 
@@ -338,6 +365,11 @@ public sealed class ApiClient : IDisposable
     /// <summary>Выполнить серверную очистку немедленно (POST /api/admin/cleanup/server/run).</summary>
     public Task<ServerCleanupResultDto> RunServerCleanupAsync(CancellationToken ct = default) =>
         SendAsync<ServerCleanupResultDto>(HttpMethod.Post, "/api/admin/cleanup/server/run", null, ct);
+
+    /// <summary>Изменить срок хранения серверных данных в днях, 0 — ничего не удалять (PUT /api/admin/cleanup/server/config).</summary>
+    public Task<ServerCleanupStatusDto> UpdateServerCleanupRetentionAsync(int retentionDays, CancellationToken ct = default) =>
+        SendAsync<ServerCleanupStatusDto>(HttpMethod.Put, "/api/admin/cleanup/server/config",
+            new ServerCleanupRetentionRequest { RetentionDays = retentionDays }, ct);
 
     // ---------- Администрирование: клиентская очистка ----------
 

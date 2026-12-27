@@ -70,6 +70,21 @@ public sealed class MessageService
         return await BuildDtoAsync(id, null, ct).ConfigureAwait(false);
     }
 
+    /// <summary>
+    /// Удалить сообщение (мягко, deleted_at): автор сообщения или администратор.
+    /// Системные сообщения удалять нельзя. Возвращает ключ ошибки или null при успехе.
+    /// </summary>
+    public async Task<string?> DeleteAsync(long userId, long groupId, long messageId, bool isAdmin, CancellationToken ct = default)
+    {
+        var row = await _messages.GetByIdAsync(messageId, ct).ConfigureAwait(false);
+        if (row is null || row.GroupId != groupId) return ErrorKeys.MessageNotFound;
+        if (row.Kind == "system") return ErrorKeys.Forbidden;
+        if (!isAdmin && row.UserId != userId) return ErrorKeys.Forbidden;
+
+        await _messages.SoftDeleteAsync(messageId, ct).ConfigureAwait(false);
+        return null;
+    }
+
     /// <summary>Построить DTO сообщения по его идентификатору (viewerId нужен для поля Mine у реакций).</summary>
     public async Task<MessageDto?> BuildDtoAsync(long messageId, long? viewerId = null, CancellationToken ct = default)
     {

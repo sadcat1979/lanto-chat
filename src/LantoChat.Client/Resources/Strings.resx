@@ -123,6 +123,12 @@
   <data name="login.error_server" xml:space="preserve">
     <value>Не удалось подключиться к серверу</value>
   </data>
+  <data name="login.registration_off" xml:space="preserve">
+    <value>Самостоятельная регистрация отключена администратором.</value>
+  </data>
+  <data name="login.autostart" xml:space="preserve">
+    <value>Автозапуск при входе в Windows</value>
+  </data>
 
   <!-- Главное окно -->
   <data name="main.chats" xml:space="preserve">
@@ -194,6 +200,12 @@
   </data>
   <data name="message.failed" xml:space="preserve">
     <value>не отправлено</value>
+  </data>
+  <data name="message.delete" xml:space="preserve">
+    <value>Удалить сообщение</value>
+  </data>
+  <data name="message.delete_confirm" xml:space="preserve">
+    <value>Удалить сообщение? Это действие нельзя отменить.</value>
   </data>
   <data name="status.sent" xml:space="preserve">
     <value>отправлено</value>
@@ -557,6 +569,9 @@
   <data name="tray.settings" xml:space="preserve">
     <value>Настройки</value>
   </data>
+  <data name="tray.autostart" xml:space="preserve">
+    <value>Автозапуск</value>
+  </data>
   <data name="settings.title" xml:space="preserve">
     <value>Настройки</value>
   </data>
@@ -613,6 +628,69 @@
   </data>
   <data name="admin.error" xml:space="preserve">
     <value>Ошибка запроса к серверу</value>
+  </data>
+  <data name="admin.tab.users" xml:space="preserve">
+    <value>Пользователи</value>
+  </data>
+  <data name="admin.users.registration" xml:space="preserve">
+    <value>Разрешить самостоятельную регистрацию</value>
+  </data>
+  <data name="admin.users.registration_on" xml:space="preserve">
+    <value>Самостоятельная регистрация включена</value>
+  </data>
+  <data name="admin.users.registration_off" xml:space="preserve">
+    <value>Самостоятельная регистрация отключена</value>
+  </data>
+  <data name="admin.users.column.username" xml:space="preserve">
+    <value>Логин</value>
+  </data>
+  <data name="admin.users.column.name" xml:space="preserve">
+    <value>Имя</value>
+  </data>
+  <data name="admin.users.column.role" xml:space="preserve">
+    <value>Роль</value>
+  </data>
+  <data name="admin.users.username" xml:space="preserve">
+    <value>Логин</value>
+  </data>
+  <data name="admin.users.display_name" xml:space="preserve">
+    <value>Отображаемое имя</value>
+  </data>
+  <data name="admin.users.password" xml:space="preserve">
+    <value>Пароль</value>
+  </data>
+  <data name="admin.users.password_hint" xml:space="preserve">
+    <value>Пусто — не менять пароль</value>
+  </data>
+  <data name="admin.users.is_admin" xml:space="preserve">
+    <value>Администратор</value>
+  </data>
+  <data name="admin.users.create" xml:space="preserve">
+    <value>Создать пользователя</value>
+  </data>
+  <data name="admin.users.save" xml:space="preserve">
+    <value>Сохранить изменения</value>
+  </data>
+  <data name="admin.users.select_row" xml:space="preserve">
+    <value>Выберите пользователя в списке</value>
+  </data>
+  <data name="admin.users.username_empty" xml:space="preserve">
+    <value>Укажите логин</value>
+  </data>
+  <data name="admin.users.password_short" xml:space="preserve">
+    <value>Пароль должен содержать не менее 6 символов</value>
+  </data>
+  <data name="admin.users.created" xml:space="preserve">
+    <value>Пользователь {0} создан</value>
+  </data>
+  <data name="admin.users.saved" xml:space="preserve">
+    <value>Данные пользователя {0} обновлены</value>
+  </data>
+  <data name="admin.users.role_admin" xml:space="preserve">
+    <value>Администратор</value>
+  </data>
+  <data name="admin.users.role_user" xml:space="preserve">
+    <value>Пользователь</value>
   </data>
   <data name="admin.groups.new_name" xml:space="preserve">
     <value>Название группы</value>
@@ -733,6 +811,12 @@
   </data>
   <data name="admin.server.ran" xml:space="preserve">
     <value>Очистка выполнена: сообщений {0}, освобождено {1}</value>
+  </data>
+  <data name="admin.server.retention_label" xml:space="preserve">
+    <value>Хранить сообщения (дней, 0 — не удалять):</value>
+  </data>
+  <data name="admin.server.retention_saved" xml:space="preserve">
+    <value>Срок хранения изменён: {0} дн. (0 — данные не удаляются)</value>
   </data>
   <data name="admin.server.backup" xml:space="preserve">
     <value>Экспорт и импорт данных</value>

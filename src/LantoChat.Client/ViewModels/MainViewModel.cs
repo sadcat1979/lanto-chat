@@ -340,7 +340,7 @@ public sealed partial class MainViewModel : ObservableObject
                 if (SelectedGroup?.Id != group.Id) return;
                 if (reset) Messages.Clear();
 
-                var items = history.Messages.Select(m => new MessageItemViewModel(m, _auth.UserId)).ToList();
+                var items = history.Messages.Select(m => NewMessageItem(m)).ToList();
                 if (reset)
                 {
                     foreach (var item in items) Messages.Add(item);
@@ -399,7 +399,7 @@ public sealed partial class MainViewModel : ObservableObject
         }
 
         var clientId = Guid.NewGuid().ToString("N");
-        var optimistic = new MessageItemViewModel(new MessageDto
+        var optimistic = NewMessageItem(new MessageDto
         {
             Id = 0,
             GroupId = group.Id,
@@ -409,7 +409,7 @@ public sealed partial class MainViewModel : ObservableObject
             Text = text,
             CreatedAt = DateTime.UtcNow.ToString("yyyy-MM-ddTHH:mm:ss.fffZ"),
             ClientMessageId = clientId
-        }, _auth.UserId, pending: true);
+        }, pending: true);
 
         Messages.Add(optimistic);
         Draft = "";
@@ -469,7 +469,7 @@ public sealed partial class MainViewModel : ObservableObject
             }
 
             var clientId = Guid.NewGuid().ToString("N");
-            var optimistic = new MessageItemViewModel(new MessageDto
+            var optimistic = NewMessageItem(new MessageDto
             {
                 Id = 0,
                 GroupId = group.Id,
@@ -479,7 +479,7 @@ public sealed partial class MainViewModel : ObservableObject
                 CreatedAt = DateTime.UtcNow.ToString("yyyy-MM-ddTHH:mm:ss.fffZ"),
                 ClientMessageId = clientId,
                 Attachment = new AttachmentDto { FileName = fileName, Size = size, IsDirectory = isDir }
-            }, _auth.UserId, pending: true);
+            }, pending: true);
             if (!isDir) optimistic.SetLocalFile(path);
             optimistic.SetUploadProgress(0, size);
 
@@ -585,6 +585,37 @@ public sealed partial class MainViewModel : ObservableObject
         return ToggleReactionAsync(message, pill.Emoji);
     }
 
+    /// <summary>
+    /// Удалить сообщение (правый клик → иконка удаления): REST-запрос к серверу;
+    /// всем участникам также уходит событие message_deleted, счётчики непрочитанных пересчитываются.
+    /// </summary>
+    public async Task DeleteMessageAsync(MessageItemViewModel? message)
+    {
+        if (message is null || !message.CanDelete) return;
+        ErrorMessage = "";
+        try
+        {
+            await _api.DeleteMessageAsync(message.GroupId, message.Id).ConfigureAwait(false);
+            // Событие message_deleted придёт и отправителю; убираем сообщение сразу, не дожидаясь его.
+            Post(() => RemoveMessage(message.Id));
+        }
+        catch (ApiException ex)
+        {
+            SetError(ex.LocalizedMessage);
+        }
+        catch (Exception)
+        {
+            SetError(LocalizationService.TE(ErrorKeys.InternalError));
+        }
+    }
+
+    /// <summary>Убрать сообщение из ленты (удалено на сервере).</summary>
+    private void RemoveMessage(long messageId)
+    {
+        var message = Messages.FirstOrDefault(m => m.Id == messageId);
+        if (message is not null) Messages.Remove(message);
+    }
+
     /// <summary>Открыть локальный файл вложения системным приложением.</summary>
     [RelayCommand]
     private void OpenLocalFile(MessageItemViewModel? message)
@@ -657,6 +688,15 @@ public sealed partial class MainViewModel : ObservableObject
                     {
                         var dto = messageEl.Deserialize<MessageDto>(JsonDefaults.Options);
                         if (dto is not null) Post(() => HandleMessageNew(dto));
+                    }
+                    break;
+
+                case WsMessageTypes.MessageDeleted:
+                    // Сообщение удалено (автором или администратором) — убираем его из ленты.
+                    if (root.TryGetProperty("messageId", out var deletedIdEl))
+                    {
+                        var deletedId = deletedIdEl.GetInt64();
+                        Post(() => RemoveMessage(deletedId));
                     }
                     break;
 
@@ -791,6 +831,10 @@ public sealed partial class MainViewModel : ObservableObject
         NotificationRequested?.Invoke(dto.GroupId, title, author, body);
     }
 
+    /// <summary>Создать элемент ленты с учётом роли текущего пользователя (для удаления сообщений).</summary>
+    private MessageItemViewModel NewMessageItem(MessageDto dto, bool pending = false) =>
+        new(dto, _auth.UserId, pending, _auth.Role == "admin");
+
     private void AppendMessage(MessageDto dto)
     {
         var existing = dto.Id > 0 ? Messages.FirstOrDefault(m => m.Id == dto.Id) : null;
@@ -799,7 +843,7 @@ public sealed partial class MainViewModel : ObservableObject
             existing.Apply(dto);
             return;
         }
-        Messages.Add(new MessageItemViewModel(dto, _auth.UserId));
+        Messages.Add(NewMessageItem(dto));
     }
 
     private void SetUnread(long groupId, int count)

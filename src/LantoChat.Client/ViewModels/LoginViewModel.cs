@@ -32,6 +32,24 @@ public sealed partial class LoginViewModel : ObservableObject
     [ObservableProperty]
     private bool _isBusy;
 
+    /// <summary>Открыта ли самостоятельная регистрация на сервере (кнопка «Регистрация»).</summary>
+    [ObservableProperty]
+    private bool _registrationEnabled = true;
+
+    /// <summary>Автозапуск клиента вместе с Windows (галка прямо на форме входа).</summary>
+    [ObservableProperty]
+    private bool _autoStart = SettingsService.Instance.Current.AutoStart;
+
+    /// <summary>Переключение галки автозапуска: применить ключ реестра и сохранить настройку.</summary>
+    partial void OnAutoStartChanged(bool value)
+    {
+        var settings = SettingsService.Instance.Current;
+        if (settings.AutoStart == value) return;
+        settings.AutoStart = value;
+        AutoStartService.Apply(value);
+        _ = SettingsService.Instance.SaveAsync(settings);
+    }
+
     /// <summary>Успешный вход/регистрация: новое состояние авторизации.</summary>
     public event Action<AuthState>? Succeeded;
 
@@ -44,6 +62,26 @@ public sealed partial class LoginViewModel : ObservableObject
             Username = prefill.Username;
         }
         LocalizationService.Instance.LanguageChanged += OnLanguageChanged;
+        _ = LoadRegistrationStatusAsync();
+    }
+
+    /// <summary>
+    /// Узнать на сервере, открыта ли самостоятельная регистрация
+    /// (после первого администратора она закрыта по умолчанию).
+    /// При недоступности сервера кнопку регистрации не прячем — решит сам сервер.
+    /// </summary>
+    private async Task LoadRegistrationStatusAsync()
+    {
+        try
+        {
+            _api.SetServer(ServerUrl.Trim());
+            var status = await _api.GetRegistrationStatusAsync();
+            RegistrationEnabled = status.Enabled;
+        }
+        catch
+        {
+            RegistrationEnabled = true;
+        }
     }
 
     /// <summary>Кнопки доступны, когда нет активного запроса.</summary>

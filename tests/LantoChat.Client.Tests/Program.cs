@@ -39,9 +39,13 @@ var regA = await apiA.RegisterAsync(new RegisterRequest { Username = $"admin{suf
 apiA.Token = regA.Token;
 Check("1. register admin (token, id)", regA.Token.Length > 10 && regA.User.Id > 0);
 
+// После первого администратора саморегистрация закрыта по умолчанию:
+// админ включает её, чтобы тестовый пользователь мог зарегистрироваться.
+await apiA.SetAdminRegistrationAsync(true);
 var regU = await apiU.RegisterAsync(new RegisterRequest { Username = $"user{suffix}", DisplayName = "User Test", Password = "secret123" });
 apiU.Token = regU.Token;
 Check("1. register user", regU.User.Role == "user", regU.User.Role);
+await apiA.SetAdminRegistrationAsync(false);
 
 // 2. REST: me, users, groups, history
 var me = await apiA.GetMeAsync();

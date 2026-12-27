@@ -34,11 +34,20 @@ public sealed class AuthController : ControllerBase
             var status = error switch
             {
                 ErrorKeys.UsernameTaken => StatusCodes.Status409Conflict,
+                ErrorKeys.RegistrationDisabled => StatusCodes.Status403Forbidden,
                 _ => StatusCodes.Status400BadRequest
             };
             return ApiResults.Error(error, status);
         }
         return Ok(response);
+    }
+
+    /// <summary>Открыта ли самостоятельная регистрация (для формы входа).</summary>
+    [HttpGet("registration-status")]
+    [AllowAnonymous]
+    public async Task<IActionResult> RegistrationStatus(CancellationToken ct)
+    {
+        return Ok(new RegistrationStatusResponse { Enabled = await _auth.IsRegistrationEnabledAsync(ct) });
     }
 
     /// <summary>Вход по логину и паролю. Возвращает токен.</summary>

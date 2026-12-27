@@ -348,6 +348,18 @@
                    PopupAnimation="Fade" VerticalOffset="-6">
                 <controls:EmojiPicker x:Name="ReactionPickerControl" EmojiSelected="OnReactionEmojiSelected" />
             </Popup>
+
+            <!-- Горизонтальная полоса быстрых реакций (правый клик по сообщению) -->
+            <Popup x:Name="ReactionBarPopup" Placement="Mouse" StaysOpen="False" AllowsTransparency="True"
+                   PopupAnimation="Fade" VerticalOffset="-8">
+                <Border Background="#FFFFFF" BorderBrush="#D1D5DB" BorderThickness="1"
+                        CornerRadius="20" Padding="8,5" Margin="4">
+                    <Border.Effect>
+                        <DropShadowEffect BlurRadius="10" ShadowDepth="2" Opacity="0.25" />
+                    </Border.Effect>
+                    <StackPanel x:Name="ReactionBarPanel" Orientation="Horizontal" />
+                </Border>
+            </Popup>
         </Grid>
     </Grid>
 </Window>

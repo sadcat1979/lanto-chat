@@ -41,6 +41,7 @@ public static class WsMessageTypes
     public const string Welcome = "welcome";
     public const string Pong = "pong";
     public const string MessageNew = "message_new";
+    public const string MessageDeleted = "message_deleted";
     public const string MessageStatusChanged = "message_status_changed";
     public const string ReactionChanged = "reaction_changed";
     public const string PresenceChanged = "presence_changed";
@@ -71,6 +72,7 @@ public static class ErrorKeys
     public const string Unauthorized = "auth.unauthorized";
     public const string Forbidden = "auth.forbidden";
     public const string InvalidCredentials = "auth.invalid_credentials";
+    public const string RegistrationDisabled = "auth.registration_disabled";
     public const string UserNotFound = "user.not_found";
     public const string UsernameTaken = "user.username_taken";
     public const string UsernameInvalid = "user.username_invalid";

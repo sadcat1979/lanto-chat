@@ -26,4 +26,7 @@ public sealed class ClientSettings
 
     /// <summary>Показывать пункт «Отправить в LantoChat» в контекстном меню Проводника.</summary>
     public bool ShellMenuEnabled { get; set; } = true;
+
+    /// <summary>Автозапуск клиента вместе с Windows (по умолчанию включён).</summary>
+    public bool AutoStart { get; set; } = true;
 }

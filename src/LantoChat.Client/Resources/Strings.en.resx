@@ -123,6 +123,12 @@
   <data name="login.error_server" xml:space="preserve">
     <value>Could not connect to the server</value>
   </data>
+  <data name="login.registration_off" xml:space="preserve">
+    <value>Self-registration is disabled by the administrator.</value>
+  </data>
+  <data name="login.autostart" xml:space="preserve">
+    <value>Start automatically when Windows starts</value>
+  </data>
 
   <!-- Main window -->
   <data name="main.chats" xml:space="preserve">
@@ -194,6 +200,12 @@
   </data>
   <data name="message.failed" xml:space="preserve">
     <value>not sent</value>
+  </data>
+  <data name="message.delete" xml:space="preserve">
+    <value>Delete message</value>
+  </data>
+  <data name="message.delete_confirm" xml:space="preserve">
+    <value>Delete the message? This action cannot be undone.</value>
   </data>
   <data name="status.sent" xml:space="preserve">
     <value>sent</value>
@@ -557,6 +569,9 @@
   <data name="tray.settings" xml:space="preserve">
     <value>Settings</value>
   </data>
+  <data name="tray.autostart" xml:space="preserve">
+    <value>Start with Windows</value>
+  </data>
   <data name="settings.title" xml:space="preserve">
     <value>Settings</value>
   </data>
@@ -613,6 +628,69 @@
   </data>
   <data name="admin.error" xml:space="preserve">
     <value>Request to server failed</value>
+  </data>
+  <data name="admin.tab.users" xml:space="preserve">
+    <value>Users</value>
+  </data>
+  <data name="admin.users.registration" xml:space="preserve">
+    <value>Allow self-registration</value>
+  </data>
+  <data name="admin.users.registration_on" xml:space="preserve">
+    <value>Self-registration enabled</value>
+  </data>
+  <data name="admin.users.registration_off" xml:space="preserve">
+    <value>Self-registration disabled</value>
+  </data>
+  <data name="admin.users.column.username" xml:space="preserve">
+    <value>Login</value>
+  </data>
+  <data name="admin.users.column.name" xml:space="preserve">
+    <value>Name</value>
+  </data>
+  <data name="admin.users.column.role" xml:space="preserve">
+    <value>Role</value>
+  </data>
+  <data name="admin.users.username" xml:space="preserve">
+    <value>Login</value>
+  </data>
+  <data name="admin.users.display_name" xml:space="preserve">
+    <value>Display name</value>
+  </data>
+  <data name="admin.users.password" xml:space="preserve">
+    <value>Password</value>
+  </data>
+  <data name="admin.users.password_hint" xml:space="preserve">
+    <value>Empty — keep current password</value>
+  </data>
+  <data name="admin.users.is_admin" xml:space="preserve">
+    <value>Administrator</value>
+  </data>
+  <data name="admin.users.create" xml:space="preserve">
+    <value>Create user</value>
+  </data>
+  <data name="admin.users.save" xml:space="preserve">
+    <value>Save changes</value>
+  </data>
+  <data name="admin.users.select_row" xml:space="preserve">
+    <value>Select a user in the list</value>
+  </data>
+  <data name="admin.users.username_empty" xml:space="preserve">
+    <value>Enter a login</value>
+  </data>
+  <data name="admin.users.password_short" xml:space="preserve">
+    <value>Password must be at least 6 characters</value>
+  </data>
+  <data name="admin.users.created" xml:space="preserve">
+    <value>User {0} created</value>
+  </data>
+  <data name="admin.users.saved" xml:space="preserve">
+    <value>User {0} updated</value>
+  </data>
+  <data name="admin.users.role_admin" xml:space="preserve">
+    <value>Administrator</value>
+  </data>
+  <data name="admin.users.role_user" xml:space="preserve">
+    <value>User</value>
   </data>
   <data name="admin.groups.new_name" xml:space="preserve">
     <value>Group name</value>
@@ -733,6 +811,12 @@
   </data>
   <data name="admin.server.ran" xml:space="preserve">
     <value>Cleanup done: {0} messages, {1} freed</value>
+  </data>
+  <data name="admin.server.retention_label" xml:space="preserve">
+    <value>Keep messages for (days, 0 — never delete):</value>
+  </data>
+  <data name="admin.server.retention_saved" xml:space="preserve">
+    <value>Retention changed: {0} days (0 — data is never deleted)</value>
   </data>
   <data name="admin.server.backup" xml:space="preserve">
     <value>Data export and import</value>

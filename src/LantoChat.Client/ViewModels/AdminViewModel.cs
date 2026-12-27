@@ -51,6 +51,27 @@ public sealed class AdminGroupRowViewModel
     public int OnlineCount { get; }
 }
 
+/// <summary>Строка таблицы пользователей в админ-панели (логин, имя, роль, присутствие).</summary>
+public sealed class AdminUserRowViewModel
+{
+    private static LocalizationService Loc => LocalizationService.Instance;
+
+    public AdminUserRowViewModel(UserDto dto) => User = dto;
+
+    /// <summary>Исходный DTO пользователя (для команд редактирования).</summary>
+    public UserDto User { get; }
+
+    public long Id => User.Id;
+    public string Username => User.Username;
+    public string DisplayName => User.DisplayName;
+
+    /// <summary>Локализованная роль: «Администратор» / «Пользователь».</summary>
+    public string RoleText => Loc[User.Role == "admin" ? "admin.users.role_admin" : "admin.users.role_user"];
+
+    /// <summary>Статус присутствия (online / away / offline).</summary>
+    public string Presence => User.Presence ?? "offline";
+}
+
 /// <summary>Строка таблицы сессий в админ-панели (пользователь, машина, время, статус).</summary>
 public sealed class AdminSessionRowViewModel
 {
@@ -177,7 +198,7 @@ public sealed partial class AdminViewModel : ObservableObject
         try
         {
             await Task.WhenAll(LoadGroupsAsync(), LoadUsersAsync(), LoadSessionsAsync(),
-                LoadServerStatusAsync(), LoadClientStatusAsync(), LoadReportsAsync());
+                LoadServerStatusAsync(), LoadClientStatusAsync(), LoadReportsAsync(), LoadRegistrationAsync());
         }
         catch (ApiException ex)
         {
@@ -239,12 +260,20 @@ public sealed partial class AdminViewModel : ObservableObject
                                               : (Groups.Count > 0 ? Groups[0] : null);
     }
 
-    /// <summary>Загрузить список всех пользователей.</summary>
+    /// <summary>Загрузить список всех пользователей (для добавления участников и вкладки «Пользователи»).</summary>
     public async Task LoadUsersAsync()
     {
         var users = await _api.GetUsersAsync();
+        var selectedId = SelectedUserRow?.Id;
         Users.Clear();
-        foreach (var user in users) Users.Add(user);
+        AdminUserRows.Clear();
+        foreach (var user in users)
+        {
+            Users.Add(user);
+            AdminUserRows.Add(new AdminUserRowViewModel(user));
+        }
+        // Восстанавливаем выбор строки (перезаполняет форму редактирования).
+        SelectedUserRow = selectedId is long id ? AdminUserRows.FirstOrDefault(r => r.Id == id) : null;
     }
 
     /// <summary>Загрузить участников выбранной группы.</summary>
@@ -364,6 +393,161 @@ public sealed partial class AdminViewModel : ObservableObject
     }
 
     // ================================================================
+    // Вкладка «Пользователи»
+    // ================================================================
+
+    /// <summary>Переключатель самостоятельной регистрации (после первого администратора).</summary>
+    [ObservableProperty]
+    private bool _registrationEnabled = true;
+
+    /// <summary>Идёт загрузка состояния переключателя — не применять изменение как пользовательское.</summary>
+    private bool _loadingRegistration;
+
+    /// <summary>Пользователи для таблицы вкладки (с локализованной ролью).</summary>
+    public ObservableCollection<AdminUserRowViewModel> AdminUserRows { get; } = new();
+
+    [ObservableProperty]
+    private AdminUserRowViewModel? _selectedUserRow;
+
+    [ObservableProperty]
+    private bool _hasSelectedUserRow;
+
+    // Поля общей формы: создаёт нового пользователя или сохраняет выбранного в списке.
+    [ObservableProperty]
+    private string _formUsername = "";
+
+    [ObservableProperty]
+    private string _formDisplayName = "";
+
+    [ObservableProperty]
+    private string _formPassword = "";
+
+    [ObservableProperty]
+    private bool _formIsAdmin;
+
+    partial void OnSelectedUserRowChanged(AdminUserRowViewModel? value)
+    {
+        HasSelectedUserRow = value is not null;
+        if (value is null) return;
+        // Заполняем форму данными выбранного пользователя (пароль очищаем — пусто значит «не менять»).
+        FormUsername = value.User.Username;
+        FormDisplayName = value.User.DisplayName;
+        FormPassword = "";
+        FormIsAdmin = value.User.Role == "admin";
+    }
+
+    /// <summary>Загрузить состояние переключателя самостоятельной регистрации.</summary>
+    public async Task LoadRegistrationAsync()
+    {
+        try
+        {
+            var status = await _api.GetAdminRegistrationAsync();
+            _loadingRegistration = true;
+            RegistrationEnabled = status.Enabled;
+        }
+        catch (ApiException)
+        {
+            // Переключатель не критичен — оставляем прежнее состояние.
+        }
+        finally
+        {
+            _loadingRegistration = false;
+        }
+    }
+
+    /// <summary>Пользователь переключил чекбокс регистрации — сохранить на сервере.</summary>
+    partial void OnRegistrationEnabledChanged(bool value)
+    {
+        if (_loadingRegistration) return;
+        _ = ApplyRegistrationAsync(value);
+    }
+
+    private async Task ApplyRegistrationAsync(bool enabled)
+    {
+        try
+        {
+            await _api.SetAdminRegistrationAsync(enabled);
+            SetStatus(Loc[enabled ? "admin.users.registration_on" : "admin.users.registration_off"]);
+        }
+        catch (ApiException ex)
+        {
+            SetStatus(ex.LocalizedMessage);
+            // Откатить чекбокс к фактическому состоянию на сервере.
+            await LoadRegistrationAsync();
+        }
+    }
+
+    /// <summary>Создать пользователя по полям формы.</summary>
+    [RelayCommand]
+    private async Task CreateUserAsync()
+    {
+        var username = FormUsername.Trim();
+        if (username.Length == 0)
+        {
+            SetStatus(Loc["admin.users.username_empty"]);
+            return;
+        }
+        if (FormPassword.Length < 6)
+        {
+            SetStatus(Loc["admin.users.password_short"]);
+            return;
+        }
+        try
+        {
+            var created = await _api.CreateAdminUserAsync(new AdminCreateUserRequest
+            {
+                Username = username,
+                DisplayName = FormDisplayName.Trim(),
+                Password = FormPassword,
+                Role = FormIsAdmin ? "admin" : "user"
+            });
+            FormUsername = "";
+            FormDisplayName = "";
+            FormPassword = "";
+            FormIsAdmin = false;
+            await LoadUsersAsync();
+            SetStatus(Loc.Format("admin.users.created", created.Username));
+        }
+        catch (ApiException ex)
+        {
+            SetStatus(ex.LocalizedMessage);
+        }
+    }
+
+    /// <summary>Сохранить изменения выбранного пользователя (пароль пустой — не менять).</summary>
+    [RelayCommand]
+    private async Task SaveUserAsync()
+    {
+        if (SelectedUserRow is null)
+        {
+            SetStatus(Loc["admin.users.select_row"]);
+            return;
+        }
+        var username = FormUsername.Trim();
+        if (username.Length == 0)
+        {
+            SetStatus(Loc["admin.users.username_empty"]);
+            return;
+        }
+        try
+        {
+            var updated = await _api.UpdateAdminUserAsync(SelectedUserRow.Id, new AdminUpdateUserRequest
+            {
+                Username = username,
+                DisplayName = FormDisplayName.Trim(),
+                Password = FormPassword,
+                Role = FormIsAdmin ? "admin" : "user"
+            });
+            await LoadUsersAsync();
+            SetStatus(Loc.Format("admin.users.saved", updated.Username));
+        }
+        catch (ApiException ex)
+        {
+            SetStatus(ex.LocalizedMessage);
+        }
+    }
+
+    // ================================================================
     // Вкладка «Сессии»
     // ================================================================
 
@@ -428,6 +612,10 @@ public sealed partial class AdminViewModel : ObservableObject
     [ObservableProperty]
     private string _serverRetentionText = "";
 
+    /// <summary>Срок хранения серверных данных в днях (редактируется; 0 — ничего не удалять).</summary>
+    [ObservableProperty]
+    private int _serverRetentionDays = 90;
+
     [ObservableProperty]
     private string _serverNextRunText = "";
 
@@ -461,9 +649,27 @@ public sealed partial class AdminViewModel : ObservableObject
         }
     }
 
+    /// <summary>Сохранить срок хранения серверных данных (0 — автоочистка ничего не удаляет).</summary>
+    [RelayCommand]
+    private async Task SaveServerRetentionAsync()
+    {
+        try
+        {
+            var status = await _api.UpdateServerCleanupRetentionAsync(Math.Clamp(ServerRetentionDays, 0, 3650));
+            _serverStatus = status;
+            ApplyServerStatus();
+            SetStatus(Loc.Format("admin.server.retention_saved", status.RetentionDays));
+        }
+        catch (ApiException ex)
+        {
+            SetStatus(ex.LocalizedMessage);
+        }
+    }
+
     private void ApplyServerStatus()
     {
         if (_serverStatus is null) return;
+        ServerRetentionDays = _serverStatus.RetentionDays;
         ServerScheduleText = Loc.Format("admin.server.schedule", _serverStatus.Schedule, _serverStatus.RetentionDays);
         ServerNextRunText = _serverStatus.NextRunAt is null
             ? Loc["admin.server.next_run.never"]
@@ -769,6 +975,12 @@ public sealed partial class AdminViewModel : ObservableObject
     {
         foreach (var category in CleanupCategories)
             category.Label = Loc[$"admin.clients.category.{category.Key}"];
+        // Строки таблицы пользователей содержат локализованную роль — пересобираем их.
+        var selectedId = SelectedUserRow?.Id;
+        var users = Users.ToList();
+        AdminUserRows.Clear();
+        foreach (var user in users) AdminUserRows.Add(new AdminUserRowViewModel(user));
+        SelectedUserRow = selectedId is long id ? AdminUserRows.FirstOrDefault(r => r.Id == id) : null;
         ApplyServerStatus();
         ApplyClientStatus();
     }

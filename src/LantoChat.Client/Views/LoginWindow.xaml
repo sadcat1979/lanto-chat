@@ -49,11 +49,25 @@
         </StackPanel>
 
         <!-- Кнопки входа и регистрации -->
-        <StackPanel Grid.Row="6" Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,10,0,0">
-            <Button Content="{Binding [login.sign_in], Source={x:Static services:LocalizationService.Instance}}"
-                    Command="{Binding SignInCommand}" IsEnabled="{Binding IsNotBusy}" IsDefault="True" MinWidth="120" Margin="0,0,8,0" />
-            <Button Content="{Binding [login.sign_up], Source={x:Static services:LocalizationService.Instance}}"
-                    Command="{Binding SignUpCommand}" IsEnabled="{Binding IsNotBusy}" MinWidth="140" />
+        <StackPanel Grid.Row="6" Margin="0,10,0,0">
+            <!-- Автозапуск: галка прямо на форме входа (по умолчанию включена) -->
+            <CheckBox x:Name="AutoStartCheck"
+                      AutomationProperties.AutomationId="LoginAutoStartCheck"
+                      Content="{Binding [login.autostart], Source={x:Static services:LocalizationService.Instance}}"
+                      IsChecked="{Binding AutoStart}" HorizontalAlignment="Center" Margin="0,0,0,10" />
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                <Button Content="{Binding [login.sign_in], Source={x:Static services:LocalizationService.Instance}}"
+                        Command="{Binding SignInCommand}" IsEnabled="{Binding IsNotBusy}" IsDefault="True" MinWidth="120" Margin="0,0,8,0" />
+                <Button Content="{Binding [login.sign_up], Source={x:Static services:LocalizationService.Instance}}"
+                        Command="{Binding SignUpCommand}" IsEnabled="{Binding IsNotBusy}" MinWidth="140"
+                        Visibility="{Binding RegistrationEnabled, Converter={StaticResource BoolToVis}}" />
+            </StackPanel>
+
+            <!-- Самостоятельная регистрация отключена администратором -->
+            <TextBlock Text="{Binding [login.registration_off], Source={x:Static services:LocalizationService.Instance}}"
+                       FontSize="11" Foreground="#9CA3AF" TextWrapping="Wrap" TextAlignment="Center"
+                       HorizontalAlignment="Center" Margin="0,8,0,0"
+                       Visibility="{Binding RegistrationEnabled, Converter={StaticResource InverseBoolToVis}}" />
         </StackPanel>
 
         <!-- Ошибка и подсказка -->

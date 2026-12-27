@@ -121,6 +121,98 @@
                 </Grid>
             </TabItem>
 
+            <!-- ==================== Пользователи ==================== -->
+            <TabItem AutomationProperties.AutomationId="AdminTabUsers"
+                     Header="{Binding [admin.tab.users], Source={x:Static services:LocalizationService.Instance}}">
+                <Grid Margin="10">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+
+                    <!-- Переключатель самостоятельной регистрации -->
+                    <CheckBox x:Name="RegistrationCheck"
+                              AutomationProperties.AutomationId="AdminRegistrationCheck"
+                              Grid.Row="0"
+                              Content="{Binding [admin.users.registration], Source={x:Static services:LocalizationService.Instance}}"
+                              IsChecked="{Binding RegistrationEnabled}" Margin="0,0,0,8" />
+
+                    <Grid Grid.Row="1">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="3*" />
+                            <ColumnDefinition Width="16" />
+                            <ColumnDefinition Width="2*" />
+                        </Grid.ColumnDefinitions>
+
+                        <!-- Слева: список пользователей -->
+                        <DataGrid x:Name="AdminUsersGrid"
+                                  AutomationProperties.AutomationId="AdminUsersGrid"
+                                  ItemsSource="{Binding AdminUserRows}" SelectedItem="{Binding SelectedUserRow}"
+                                  AutoGenerateColumns="False" IsReadOnly="True"
+                                  SelectionMode="Single" CanUserAddRows="False"
+                                  HeadersVisibility="Column" GridLinesVisibility="Horizontal"
+                                  FontSize="12">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Width="*"
+                                    Header="{Binding [admin.users.column.username], Source={x:Static services:LocalizationService.Instance}}"
+                                    Binding="{Binding Username}" />
+                                <DataGridTextColumn Width="*"
+                                    Header="{Binding [admin.users.column.name], Source={x:Static services:LocalizationService.Instance}}"
+                                    Binding="{Binding DisplayName}" />
+                                <DataGridTextColumn Width="120"
+                                    Header="{Binding [admin.users.column.role], Source={x:Static services:LocalizationService.Instance}}"
+                                    Binding="{Binding RoleText}" />
+                                <DataGridTextColumn Width="90"
+                                    Header="{Binding [admin.sessions.column.status], Source={x:Static services:LocalizationService.Instance}}"
+                                    Binding="{Binding Presence}" />
+                            </DataGrid.Columns>
+                        </DataGrid>
+
+                        <!-- Справа: создание и редактирование профиля -->
+                        <StackPanel Grid.Column="2">
+                            <TextBlock FontWeight="SemiBold" Margin="0,0,0,6"
+                                       Text="{Binding [admin.users.username], Source={x:Static services:LocalizationService.Instance}}" />
+                            <TextBox x:Name="FormUsernameBox"
+                                     AutomationProperties.AutomationId="AdminFormUsernameBox"
+                                     Text="{Binding FormUsername, UpdateSourceTrigger=PropertyChanged}"
+                                     MinHeight="28" VerticalContentAlignment="Center" Padding="4,2" Margin="0,0,0,6" />
+
+                            <TextBlock FontWeight="SemiBold" Margin="0,0,0,6"
+                                       Text="{Binding [admin.users.display_name], Source={x:Static services:LocalizationService.Instance}}" />
+                            <TextBox x:Name="FormDisplayNameBox"
+                                     AutomationProperties.AutomationId="AdminFormDisplayNameBox"
+                                     Text="{Binding FormDisplayName, UpdateSourceTrigger=PropertyChanged}"
+                                     MinHeight="28" VerticalContentAlignment="Center" Padding="4,2" Margin="0,0,0,6" />
+
+                            <TextBlock FontWeight="SemiBold" Margin="0,0,0,6"
+                                       Text="{Binding [admin.users.password], Source={x:Static services:LocalizationService.Instance}}" />
+                            <TextBox x:Name="FormPasswordBox"
+                                     AutomationProperties.AutomationId="AdminFormPasswordBox"
+                                     Text="{Binding FormPassword, UpdateSourceTrigger=PropertyChanged}"
+                                     MinHeight="28" VerticalContentAlignment="Center" Padding="4,2" />
+                            <TextBlock Text="{Binding [admin.users.password_hint], Source={x:Static services:LocalizationService.Instance}}"
+                                       FontSize="10" Foreground="#9CA3AF" Margin="0,2,0,8" />
+
+                            <CheckBox x:Name="FormIsAdminCheck"
+                                      AutomationProperties.AutomationId="AdminFormIsAdminCheck"
+                                      Content="{Binding [admin.users.is_admin], Source={x:Static services:LocalizationService.Instance}}"
+                                      IsChecked="{Binding FormIsAdmin}" Margin="0,0,0,10" />
+
+                            <StackPanel Orientation="Horizontal">
+                                <Button Padding="12,4"
+                                        AutomationProperties.AutomationId="AdminCreateUserButton"
+                                        Content="{Binding [admin.users.create], Source={x:Static services:LocalizationService.Instance}}"
+                                        Command="{Binding CreateUserCommand}" />
+                                <Button Padding="12,4" Margin="6,0,0,0"
+                                        AutomationProperties.AutomationId="AdminSaveUserButton"
+                                        Content="{Binding [admin.users.save], Source={x:Static services:LocalizationService.Instance}}"
+                                        Command="{Binding SaveUserCommand}" />
+                            </StackPanel>
+                        </StackPanel>
+                    </Grid>
+                </Grid>
+            </TabItem>
+
             <!-- ==================== Сессии ==================== -->
             <TabItem AutomationProperties.AutomationId="AdminTabSessions"
                      Header="{Binding [admin.tab.sessions], Source={x:Static services:LocalizationService.Instance}}">
@@ -180,6 +272,18 @@
                         <!-- Автоочистка сервера -->
                         <TextBlock FontWeight="SemiBold" Margin="0,0,0,6"
                                    Text="{Binding [admin.server.cleanup], Source={x:Static services:LocalizationService.Instance}}" />
+                        <!-- Срок хранения: изменяемое число дней, 0 — ничего не удалять -->
+                        <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
+                            <TextBlock VerticalAlignment="Center" FontSize="12"
+                                       Text="{Binding [admin.server.retention_label], Source={x:Static services:LocalizationService.Instance}}" />
+                            <TextBox x:Name="ServerRetentionBox" Width="64" Margin="8,0,0,0" Padding="4,2"
+                                     AutomationProperties.AutomationId="AdminServerRetentionBox"
+                                     Text="{Binding ServerRetentionDays, UpdateSourceTrigger=PropertyChanged}" />
+                            <Button Padding="10,3" Margin="8,0,0,0"
+                                    AutomationProperties.AutomationId="AdminServerRetentionSaveButton"
+                                    Content="{Binding [common.save], Source={x:Static services:LocalizationService.Instance}}"
+                                    Command="{Binding SaveServerRetentionCommand}" />
+                        </StackPanel>
                         <TextBlock Text="{Binding ServerScheduleText}" FontSize="12" Foreground="#374151" />
                         <TextBlock Text="{Binding ServerNextRunText}" FontSize="12" Foreground="#374151" />
                         <TextBlock Text="{Binding ServerLastRunText}" FontSize="12" Foreground="#374151" TextWrapping="Wrap" />

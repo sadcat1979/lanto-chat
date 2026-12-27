@@ -166,8 +166,8 @@ public partial class MainWindow : Window
     private MessageItemViewModel? _reactionTarget;
 
     /// <summary>
-    /// Правый клик по сообщению: меню быстрых реакций (цветные эмодзи) и пункт «Ещё эмодзи…»
-    /// для выбора любой реакции из пикера.
+    /// Правый клик по сообщению: горизонтальная полоса быстрых реакций (эмодзи-кнопки)
+    /// и кнопка «Ещё эмодзи…» для выбора любой реакции из пикера.
     /// </summary>
     private void OnMessagesContextMenuOpening(object sender, ContextMenuEventArgs e)
     {
@@ -175,43 +175,81 @@ public partial class MainWindow : Window
 
         var container = ItemsControl.ContainerFromElement(MessagesList, e.OriginalSource as DependencyObject) as ListBoxItem;
         var message = container?.DataContext as MessageItemViewModel;
-        if (message is null || !message.CanReact)
+        if (message is null || (!message.CanReact && !message.CanDelete))
         {
             e.Handled = true;
             return;
         }
 
-        var menu = new ContextMenu();
+        ReactionBarPanel.Children.Clear();
 
-        // Быстрые реакции: иконка-спрайт, клик — переключить реакцию.
-        foreach (var emoji in MainViewModel.QuickReactions)
+        if (message.CanReact)
         {
-            var item = new MenuItem
+            // Быстрые реакции: клик — переключить реакцию на сообщении.
+            foreach (var emoji in MainViewModel.QuickReactions)
             {
-                Header = BuildMenuEmoji(emoji),
-                ToolTip = emoji,
-                Tag = emoji
+                var captured = emoji;
+                var button = CreateReactionBarButton(BuildMenuEmoji(emoji), emoji);
+                button.Click += (_, _) =>
+                {
+                    ReactionBarPopup.IsOpen = false;
+                    _ = vm.ToggleReactionAsync(message, captured);
+                };
+                ReactionBarPanel.Children.Add(button);
+            }
+
+            // Разделитель перед пунктом «Ещё эмодзи…».
+            AddReactionBarSeparator();
+
+            // Полный пикер эмодзи для выбора произвольной реакции.
+            var more = CreateReactionBarButton(BuildMenuEmoji("😊"), LocalizationService.T("reaction.more"));
+            more.Click += (_, _) =>
+            {
+                ReactionBarPopup.IsOpen = false;
+                OpenReactionPicker(message);
             };
-            var captured = emoji;
-            item.Click += (_, _) => _ = vm.ToggleReactionAsync(message, captured);
-            menu.Items.Add(item);
+            ReactionBarPanel.Children.Add(more);
         }
 
-        menu.Items.Add(new Separator());
-
-        // Полный пикер эмодзи для выбора произвольной реакции.
-        var more = new MenuItem
+        // Удаление сообщения (автор или администратор) — правый клик → иконка корзины.
+        if (message.CanDelete)
         {
-            Header = LocalizationService.T("reaction.more"),
-            Icon = BuildMenuEmoji("😊")
-        };
-        more.Click += (_, _) => OpenReactionPicker(message);
-        menu.Items.Add(more);
+            if (ReactionBarPanel.Children.Count > 0) AddReactionBarSeparator();
+            var remove = CreateReactionBarButton(BuildMenuEmoji("🗑"), LocalizationService.T("message.delete"));
+            remove.Click += (_, _) =>
+            {
+                ReactionBarPopup.IsOpen = false;
+                var answer = MessageBox.Show(this, LocalizationService.T("message.delete_confirm"),
+                    LocalizationService.T("app.title"), MessageBoxButton.YesNo, MessageBoxImage.Question);
+                if (answer == MessageBoxResult.Yes) _ = vm.DeleteMessageAsync(message);
+            };
+            ReactionBarPanel.Children.Add(remove);
+        }
 
-        menu.PlacementTarget = MessagesList;
-        menu.IsOpen = true;
+        ReactionBarPopup.IsOpen = true;
         e.Handled = true;
     }
+
+    /// <summary>Вертикальный разделитель в полосе реакций.</summary>
+    private void AddReactionBarSeparator() => ReactionBarPanel.Children.Add(new Border
+    {
+        Width = 1,
+        Height = 20,
+        Background = new SolidColorBrush(Color.FromRgb(0xE5, 0xE7, 0xEB)),
+        Margin = new Thickness(5, 2, 5, 2)
+    });
+
+    /// <summary>Кнопка в полосе реакций: прозрачная, без рамки, с иконкой эмодзи.</summary>
+    private static Button CreateReactionBarButton(FrameworkElement content, string toolTip) => new()
+    {
+        Content = content,
+        ToolTip = toolTip,
+        Padding = new Thickness(5, 3, 5, 3),
+        Margin = new Thickness(1, 0, 1, 0),
+        BorderThickness = new Thickness(0),
+        Background = Brushes.Transparent,
+        Cursor = Cursors.Hand
+    };
 
     /// <summary>Открыть пикер эмодзи для выбора реакции на сообщении.</summary>
     private void OpenReactionPicker(MessageItemViewModel message)

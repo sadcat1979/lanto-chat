@@ -12,28 +12,54 @@ namespace LantoChat.Server.Services;
 /// </summary>
 public sealed partial class AuthService
 {
+    /// <summary>Ключ настройки самостоятельной регистрации в таблице server_settings.</summary>
+    public const string RegistrationEnabledSettingKey = "registration_enabled";
+
     private readonly UserRepository _users;
     private readonly GroupService _groups;
     private readonly TokenService _tokens;
     private readonly PasswordHasher _hasher;
+    private readonly ServerSettingsRepository _settings;
     private readonly ILogger<AuthService> _logger;
 
-    public AuthService(UserRepository users, GroupService groups, TokenService tokens, PasswordHasher hasher, ILogger<AuthService> logger)
+    public AuthService(UserRepository users, GroupService groups, TokenService tokens, PasswordHasher hasher,
+        ServerSettingsRepository settings, ILogger<AuthService> logger)
     {
         _users = users;
         _groups = groups;
         _tokens = tokens;
         _hasher = hasher;
+        _settings = settings;
         _logger = logger;
     }
 
     /// <summary>Проверка логина: 3–32 символа, латиница, цифры, точка, дефис, подчёркивание.</summary>
     [GeneratedRegex(@"^[A-Za-z0-9_.-]{3,32}$")]
-    private static partial Regex UsernameRegex();
+    public static partial Regex UsernameRegex();
+
+    /// <summary>
+    /// Открыта ли самостоятельная регистрация.
+    /// Явная настройка администратора (server_settings.registration_enabled) имеет приоритет;
+    /// пока настройка не задана, регистрация доступна только до создания первого администратора.
+    /// </summary>
+    public async Task<bool> IsRegistrationEnabledAsync(CancellationToken ct = default)
+    {
+        var raw = await _settings.GetAsync(RegistrationEnabledSettingKey, ct).ConfigureAwait(false);
+        if (bool.TryParse(raw, out var explicitValue)) return explicitValue;
+        return await _users.CountAsync(ct).ConfigureAwait(false) == 0;
+    }
+
+    /// <summary>Записать переключатель самостоятельной регистрации (админ-панель).</summary>
+    public Task SetRegistrationEnabledAsync(bool enabled, CancellationToken ct = default) =>
+        _settings.SetAsync(RegistrationEnabledSettingKey, enabled ? "true" : "false", ct);
 
     /// <summary>Зарегистрировать пользователя. Возвращает токен и DTO либо ключ ошибки.</summary>
     public async Task<(AuthResponse? Response, string? Error)> RegisterAsync(RegisterRequest request, CancellationToken ct = default)
     {
+        // После первого администратора саморегистрация закрыта, пока админ не включит её переключателем.
+        if (!await IsRegistrationEnabledAsync(ct).ConfigureAwait(false))
+            return (null, ErrorKeys.RegistrationDisabled);
+
         var username = (request.Username ?? "").Trim();
         var password = request.Password ?? "";
         var displayName = string.IsNullOrWhiteSpace(request.DisplayName) ? username : request.DisplayName.Trim();

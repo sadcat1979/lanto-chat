@@ -14,6 +14,9 @@ public sealed class ServerCleanupService : BackgroundService
 {
     private const string LastRunSettingKey = "cleanup_last_run";
 
+    /// <summary>Ключ переопределения срока хранения (server_settings): задаётся администратором, 0 — ничего не удалять.</summary>
+    private const string RetentionDaysSettingKey = "cleanup_retention_days";
+
     private readonly CleanupSection _cleanup;
     private readonly CleanupRepository _repo;
     private readonly ServerSettingsRepository _settings;
@@ -75,6 +78,22 @@ public sealed class ServerCleanupService : BackgroundService
         }
     }
 
+    /// <summary>Эффектный срок хранения: переопределение из server_settings, иначе значение из config.yaml.</summary>
+    public async Task<int> GetEffectiveRetentionDaysAsync(CancellationToken ct = default)
+    {
+        var raw = await _settings.GetAsync(RetentionDaysSettingKey, ct).ConfigureAwait(false);
+        if (int.TryParse(raw, out var days) && days >= 0) return days;
+        return _cleanup.RetentionDays;
+    }
+
+    /// <summary>Сохранить срок хранения из админ-панели: 0 — данные не удаляются.</summary>
+    public async Task SetRetentionDaysAsync(int days, CancellationToken ct = default)
+    {
+        days = Math.Clamp(days, 0, 3650);
+        await _settings.SetAsync(RetentionDaysSettingKey, days.ToString(), ct).ConfigureAwait(false);
+        _logger.LogInformation("Срок хранения серверных данных изменён: {Days} дн.", days);
+    }
+
     /// <summary>Выполнить очистку сейчас (по расписанию или вручную из админ-панели).</summary>
     public async Task<ServerCleanupResultDto> RunAsync(CancellationToken ct = default)
     {
@@ -82,12 +101,22 @@ public sealed class ServerCleanupService : BackgroundService
         try
         {
             var now = DateTime.UtcNow;
-            var cutoff = TimeUtil.ToIso(now.AddDays(-_cleanup.RetentionDays));
+            var retentionDays = await GetEffectiveRetentionDaysAsync(ct).ConfigureAwait(false);
             var result = new ServerCleanupResultDto
             {
                 ExecutedAt = TimeUtil.ToIso(now),
-                RetentionDays = _cleanup.RetentionDays
+                RetentionDays = retentionDays
             };
+
+            // Срок хранения не ограничен (0) — ничего не удаляем.
+            if (retentionDays <= 0)
+            {
+                await _settings.SetAsync(LastRunSettingKey, JsonDefaults.Serialize(result), ct).ConfigureAwait(false);
+                _logger.LogInformation("Серверная автоочистка пропущена: срок хранения не ограничен (0 дней)");
+                return result;
+            }
+
+            var cutoff = TimeUtil.ToIso(now.AddDays(-retentionDays));
 
             // 1. Мягкое удаление старых сообщений и чистка связанных статусов/реакций.
             result.MessagesDeleted = await _repo.SoftDeleteMessagesOlderThanAsync(cutoff, result.ExecutedAt, ct).ConfigureAwait(false);
@@ -121,16 +150,21 @@ public sealed class ServerCleanupService : BackgroundService
     /// <summary>Текущее состояние автоочистки для админ-панели.</summary>
     public async Task<ServerCleanupStatusDto> GetStatusAsync(CancellationToken ct = default)
     {
-        var cutoff = TimeUtil.ToIso(DateTime.UtcNow.AddDays(-_cleanup.RetentionDays));
+        var retentionDays = await GetEffectiveRetentionDaysAsync(ct).ConfigureAwait(false);
+        var unlimited = retentionDays <= 0;
+
         var status = new ServerCleanupStatusDto
         {
             Enabled = _cleanup.Enabled,
             Schedule = _cleanup.Schedule,
-            RetentionDays = _cleanup.RetentionDays,
+            RetentionDays = retentionDays,
             CleanupOrphanFiles = _cleanup.CleanupOrphanFiles,
-            NextRunAt = NextRun(DateTime.Now, _cleanup.Schedule).ToString("yyyy-MM-ddTHH:mm:ss"),
-            PendingMessages = await _repo.CountMessagesOlderThanAsync(cutoff, ct).ConfigureAwait(false),
-            PendingAttachments = await _repo.CountExpiredAttachmentsAsync(cutoff, ct).ConfigureAwait(false)
+            // При неограниченном хранении (0) планируемого запуска и ожидаемых удалений нет.
+            NextRunAt = unlimited ? null : NextRun(DateTime.Now, _cleanup.Schedule).ToString("yyyy-MM-ddTHH:mm:ss"),
+            PendingMessages = unlimited ? 0 : await _repo.CountMessagesOlderThanAsync(
+                TimeUtil.ToIso(DateTime.UtcNow.AddDays(-retentionDays)), ct).ConfigureAwait(false),
+            PendingAttachments = unlimited ? 0 : await _repo.CountExpiredAttachmentsAsync(
+                TimeUtil.ToIso(DateTime.UtcNow.AddDays(-retentionDays)), ct).ConfigureAwait(false)
         };
 
         var lastRunJson = await _settings.GetAsync(LastRunSettingKey, ct).ConfigureAwait(false);

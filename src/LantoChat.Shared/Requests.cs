@@ -39,3 +39,42 @@ public sealed class AddMemberRequest
 {
     public long UserId { get; set; }
 }
+
+/// <summary>Статус самостоятельной регистрации (для формы входа).</summary>
+public sealed class RegistrationStatusResponse
+{
+    public bool Enabled { get; set; }
+}
+
+/// <summary>Переключатель самостоятельной регистрации в админ-панели.</summary>
+public sealed class RegistrationSettingRequest
+{
+    public bool Enabled { get; set; }
+}
+
+/// <summary>Создание пользователя администратором.</summary>
+public sealed class AdminCreateUserRequest
+{
+    public string Username { get; set; } = "";
+    public string? DisplayName { get; set; }
+    public string Password { get; set; } = "";
+    /// <summary>"admin" или "user".</summary>
+    public string? Role { get; set; }
+}
+
+/// <summary>Изменение данных пользователя администратором (null/пусто — не менять).</summary>
+public sealed class AdminUpdateUserRequest
+{
+    public string? Username { get; set; }
+    public string? DisplayName { get; set; }
+    /// <summary>Новый пароль; пусто — оставить прежний.</summary>
+    public string? Password { get; set; }
+    /// <summary>"admin" или "user".</summary>
+    public string? Role { get; set; }
+}
+
+/// <summary>Срок хранения серверных данных в днях (0 — данные не удаляются).</summary>
+public sealed class ServerCleanupRetentionRequest
+{
+    public int RetentionDays { get; set; }
+}

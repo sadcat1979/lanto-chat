@@ -22,15 +22,17 @@ public sealed partial class MessageItemViewModel : ObservableObject
     private static readonly string[] ImageExtensions = { ".png", ".jpg", ".jpeg", ".gif", ".bmp", ".webp" };
 
     private readonly long _currentUserId;
+    private readonly bool _isAdmin;
     private ImageSource? _preview;
     private bool _isDownloading;
 
     /// <summary>Статусы получателей сообщения (userId → sent/delivered/read) для расшифровки ✓/✓✓.</summary>
     private List<ReceiptDto> _receipts = new();
 
-    public MessageItemViewModel(MessageDto dto, long currentUserId, bool pending = false)
+    public MessageItemViewModel(MessageDto dto, long currentUserId, bool pending = false, bool isAdmin = false)
     {
         _currentUserId = currentUserId;
+        _isAdmin = isAdmin;
         IsPending = pending;
         Apply(dto);
     }
@@ -89,6 +91,9 @@ public sealed partial class MessageItemViewModel : ObservableObject
 
     /// <summary>Можно ставить реакции (сообщение подтверждено сервером и не системное).</summary>
     public bool CanReact => Id > 0 && !IsSystem;
+
+    /// <summary>Можно удалить сообщение: подтверждено сервером, не системное, автор сообщения или администратор.</summary>
+    public bool CanDelete => Id > 0 && !IsSystem && (IsOwn || _isAdmin);
 
     /// <summary>Символ статуса: ✓ (отправлено) или ✓✓ (доставлено/прочитано).</summary>
     public string StatusGlyph => Status switch
@@ -199,6 +204,7 @@ public sealed partial class MessageItemViewModel : ObservableObject
         RaiseStatusChanged();
         RaiseAttachmentChanged();
         OnPropertyChanged(nameof(CanReact));
+        OnPropertyChanged(nameof(CanDelete));
 
         if (dto.Reactions is not null) ApplyReactions(dto.Reactions);
     }

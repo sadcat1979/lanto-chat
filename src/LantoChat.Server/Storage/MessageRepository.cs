@@ -70,4 +70,14 @@ public sealed class MessageRepository
             "UPDATE messages SET deleted_at = @Now WHERE deleted_at IS NULL AND created_at < @Cutoff",
             new { Now = TimeUtil.NowIso(), Cutoff = cutoffIso }, cancellationToken: ct));
     }
+
+    /// <summary>Мягко удалить одно сообщение по идентификатору. Возвращает true, если строка была обновлена.</summary>
+    public async Task<bool> SoftDeleteAsync(long id, CancellationToken ct = default)
+    {
+        await using var conn = await _db.OpenAsync(ct);
+        var affected = await conn.ExecuteAsync(new CommandDefinition(
+            "UPDATE messages SET deleted_at = @Now WHERE id = @Id AND deleted_at IS NULL",
+            new { Now = TimeUtil.NowIso(), Id = id }, cancellationToken: ct));
+        return affected > 0;
+    }
 }

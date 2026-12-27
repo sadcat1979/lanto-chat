@@ -60,4 +60,22 @@ public sealed class UserRepository
         await conn.ExecuteAsync(new CommandDefinition(
             "UPDATE users SET last_seen_at = @At WHERE id = @Id", new { At = at, Id = id }, cancellationToken: ct));
     }
+
+    /// <summary>
+    /// Обновить данные пользователя (админ-панель): логин, отображаемое имя, роль, пароль.
+    /// Пустые (null) значения не изменяются.
+    /// </summary>
+    public async Task UpdateAsync(long id, string? username, string? displayName, string? role, string? passwordHash, CancellationToken ct = default)
+    {
+        await using var conn = await _db.OpenAsync(ct);
+        await conn.ExecuteAsync(new CommandDefinition(
+            @"UPDATE users SET
+                username = COALESCE(@Username, username),
+                display_name = COALESCE(@DisplayName, display_name),
+                role = COALESCE(@Role, role),
+                password_hash = COALESCE(@PasswordHash, password_hash)
+              WHERE id = @Id",
+            new { Id = id, Username = username, DisplayName = displayName, Role = role, PasswordHash = passwordHash },
+            cancellationToken: ct));
+    }
 }
