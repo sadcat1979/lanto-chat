@@ -49,40 +49,56 @@ dotnet run --project src/LantoChat.Client
 
 При первом запуске зарегистрируйтесь на экране входа: **первый зарегистрированный пользователь становится администратором**. Проверка сервера: `GET http://localhost:7800/api/health`.
 
-## Установка (скрипты в `installer/`)
+## Установка
+
+Готовые инсталляторы лежат в релизах GitHub (`dist-installer/` при локальной сборке):
+
+| Инсталлятор | Права | Что ставит |
+|---|---|---|
+| `LantoChat-Server-Setup-<версия>.exe` | администратор (UAC) | сервер в `%ProgramFiles%\LantoChat\server` + Windows-служба `LantoChatServer` |
+| `LantoChat-Client-Setup-<версия>.exe` | текущий пользователь | клиент, апдейтер, ярлыки, контекстное меню, sparse-пакет |
+
+**Сервер**: после распаковки инсталлятор регистрирует службу `LantoChatServer` с автозапуском (StartupType **Automatic**, не планировщик) и проверяет результат: служба `Running`, порт слушается (из `config.yaml`, по умолчанию 7800), `GET /api/health` отвечает `{"status":"ok"}`. При любой ошибке установка сообщает журнал в `%ProgramFiles%\LantoChat\server\logs`. Управление: `Start-Service LantoChatServer` / `Stop-Service LantoChatServer`. При работе службы текущий каталог — System32, поэтому конфиг и данные берутся относительно каталога exe.
+
+**Клиент**: `%LOCALAPPDATA%\Programs\LantoChat\client` + `%LOCALAPPDATA%\LantoChat\updater`, ярлыки на рабочий стол и в меню «Пуск», контекстное меню Explorer «Отправить в LantoChat» (sparse-пакет `LantoChatShellMenu` для modern-меню Windows 11 + классические ключи HKCU). Прав администратора не требует.
+
+**Удаление**: инсталляторы поставляют `uninstall-server.ps1` / `uninstall-client.ps1` (Deinstall в «Установке программ»), скрипты доступны и вручную. При деинсталляции **предлагается резервная копия** в ZIP на рабочий стол: у сервера — `data` (база SQLite, файлы), у клиента — `%APPDATA%\LantoChat`, `%LOCALAPPDATA%\LantoChat` и `Downloads\LantoChat` (без апдейтера). Ответ «Нет» пропускает копию, при ошибке создания — повторный вопрос, «Нет» отменяет удаление. Клиентские данные по умолчанию сохраняются (для полного удаления — `uninstall-client.ps1 -PurgeData`).
+
+Сборка инсталляторов:
 
 ```powershell
-# 1. Собрать дистрибутив в dist/ (Release-сборки клиента, сервера, апдейтера)
+# 1. Дистрибутив в dist/ (Release-сборки клиента, сервера, апдейтера)
 powershell -ExecutionPolicy Bypass -File installer/package.ps1
 
-# 2. Установить (без прав администратора)
+# 2. Два setup.exe в dist-installer/ (нужен Inno Setup 6)
+powershell -ExecutionPolicy Bypass -File installer/build-installer.ps1
+```
+
+Установка из исходников (скрипты в `installer/`):
+
+```powershell
+# Без прав администратора: клиент + сервер (сервер сам запросит UAC для службы)
 powershell -ExecutionPolicy Bypass -File installer/install.ps1
+
+# Удаление (сервер тоже запросит UAC)
+powershell -ExecutionPolicy Bypass -File installer/uninstall.ps1   # + -PurgeData для данных клиента
 ```
 
 Что делает установка:
 
 | Куда | Что |
 |---|---|
+| `%ProgramFiles%\LantoChat\server\` | сервер (LantoChat.Server.exe, config.yaml, data, logs) — инсталлятор сервера |
 | `%LOCALAPPDATA%\Programs\LantoChat\client\` | клиент (LantoChat.Client.exe и файлы) |
-| `%LOCALAPPDATA%\Programs\LantoChat\server\` | сервер (LantoChat.Server.exe, config.yaml) |
 | `%LOCALAPPDATA%\LantoChat\updater\` | LantoChat.Updater.exe (путь, откуда его ищет клиент при обновлении) |
+| Служба `LantoChatServer` (Automatic) | автозапуск сервера при загрузке Windows |
 | Рабочий стол + меню «Пуск» | ярлыки «LantoChat» и «LantoChat Server» |
 | `HKCU\Software\Classes\*\shell\LantoChatSend` и `directory\shell\LantoChatSend` | контекстное меню Explorer «Отправить в LantoChat» (классическое меню) |
 | `LantoChatShellMenu` (sparse-пакет из `client\LantoChat.Shell.msix`) | пункт «Отправить в LantoChat» в modern-меню Windows 11; требует доверенного сертификата `LantoChat.Shell.cer` |
 
-Установка **не трогает** `%APPDATA%\LantoChat` (settings.json, auth.json) — переустановка сохраняет вход и настройки.
+Установка **не трогает** `%APPDATA%\LantoChat` (settings.json, auth.json) — переустановка сохраняет вход и настройки; при установке поверх данные сервера (`data`) и журналы сохраняются.
 
-Контекстное меню Windows 11: пакет собирается `installer/build-shellmenu.ps1` (вызывается из `package.ps1`; нужен Windows SDK — `makeappx.exe`, `signtool.exe`). Если самоподписанный сертификат пакета не доверен, `install.ps1` предупредит: в Windows 11 пункт останется только в «Показать дополнительные параметры», а классическое меню продолжит работать.
-
-Удаление:
-
-```powershell
-powershell -ExecutionPolicy Bypass -File "$env:LOCALAPPDATA\Programs\LantoChat\uninstall.ps1"
-# с полным удалением данных (настройки, авторизация, кэш, скачанные файлы):
-powershell -ExecutionPolicy Bypass -File "$env:LOCALAPPDATA\Programs\LantoChat\uninstall.ps1" -PurgeData
-```
-
-Скрипт останавливает процессы, удаляет ярлыки, ключи контекстного меню и папку установки.
+Контекстное меню Windows 11: пакет собирается `installer/build-shellmenu.ps1` (вызывается из `package.ps1`; нужен Windows SDK — `makeappx.exe`, `signtool.exe`). Если самоподписанный сертификат пакета не доверен, установка предупредит: в Windows 11 пункт останется только в «Показать дополнительные параметры», а классическое меню продолжит работать.
 
 ## Настройки сервера (`config.yaml`)
 
@@ -156,7 +172,8 @@ dotnet run --project tests/LantoChat.Client.Tests
 ```
 lanto-chat/
 ├── LantoChat.sln
-├── installer/               # package.ps1, build-shellmenu.ps1, install.ps1, uninstall.ps1
+├── installer/               # package.ps1, build-shellmenu.ps1, install/uninstall (client/server),
+│                            # innosetup/ (server.iss, client.iss), build-installer.ps1
 ├── tests/
 │   └── LantoChat.Client.Tests/   # интеграционные C#-тесты
 └── src/

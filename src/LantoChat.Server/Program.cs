@@ -66,6 +66,12 @@ try
     var builder = WebApplication.CreateBuilder(args);
     builder.Host.UseSerilog();
 
+    // Работа в качестве Windows-службы LantoChatServer (автозапуск при загрузке) либо
+    // обычного консольного приложения — UseWindowsService сам определяет режим запуска.
+    // При работе службы текущий каталог — System32, поэтому конфиг и данные берутся
+    // относительно каталога exe (порядок поиска config.yaml выше).
+    builder.Host.UseWindowsService(options => options.ServiceName = "LantoChatServer");
+
     // Kestrel слушает порт из config.yaml (по умолчанию 7800).
     builder.WebHost.ConfigureKestrel(options =>
     {
