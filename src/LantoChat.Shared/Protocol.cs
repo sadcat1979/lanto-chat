@@ -42,6 +42,7 @@ public static class WsMessageTypes
     public const string Pong = "pong";
     public const string MessageNew = "message_new";
     public const string MessageDeleted = "message_deleted";
+    public const string MessageEdited = "message_edited";
     public const string MessageStatusChanged = "message_status_changed";
     public const string ReactionChanged = "reaction_changed";
     public const string PresenceChanged = "presence_changed";

@@ -207,6 +207,18 @@
   <data name="message.delete_confirm" xml:space="preserve">
     <value>Удалить сообщение? Это действие нельзя отменить.</value>
   </data>
+  <data name="message.edit" xml:space="preserve">
+    <value>Редактировать сообщение</value>
+  </data>
+  <data name="message.edit.title" xml:space="preserve">
+    <value>Редактирование сообщения</value>
+  </data>
+  <data name="message.edit.hint" xml:space="preserve">
+    <value>Измените текст сообщения. Получатели увидят пометку «изменено».</value>
+  </data>
+  <data name="message.edited" xml:space="preserve">
+    <value>изменено</value>
+  </data>
   <data name="status.sent" xml:space="preserve">
     <value>отправлено</value>
   </data>
@@ -660,7 +672,7 @@
     <value>Пароль</value>
   </data>
   <data name="admin.users.password_hint" xml:space="preserve">
-    <value>Пусто — не менять пароль</value>
+    <value>Пусто — не менять пароль. Смена пароля завершит все сессии пользователя.</value>
   </data>
   <data name="admin.users.is_admin" xml:space="preserve">
     <value>Администратор</value>

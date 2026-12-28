@@ -38,6 +38,7 @@ var suffix = DateTime.UtcNow.Ticks % 1_000_000;
 var regA = await apiA.RegisterAsync(new RegisterRequest { Username = $"admin{suffix}", DisplayName = "Admin Test", Password = "secret123" });
 apiA.Token = regA.Token;
 Check("1. register admin (token, id)", regA.Token.Length > 10 && regA.User.Id > 0);
+Check("1. self-registration closed after first admin", !(await apiA.GetRegistrationStatusAsync()).Enabled);
 
 // После первого администратора саморегистрация закрыта по умолчанию:
 // админ включает её, чтобы тестовый пользователь мог зарегистрироваться.
@@ -65,6 +66,7 @@ var wsU = new WebSocketClient();
 var connectedA = false;
 var connectedU = false;
 var messageNewForU = new TaskCompletionSource<MessageDto>(TaskCreationOptions.RunContinuationsAsynchronously);
+var messageEditedForU = new TaskCompletionSource<(long MessageId, long GroupId, string? Text, string? EditedAt)>(TaskCreationOptions.RunContinuationsAsynchronously);
 var statusChangedForA = new TaskCompletionSource<(long MessageId, string? Status)>(TaskCreationOptions.RunContinuationsAsynchronously);
 var errorForA = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
 
@@ -73,6 +75,15 @@ wsU.Connected += () => connectedU = true;
 var fileMessageForU = new TaskCompletionSource<MessageDto>(TaskCreationOptions.RunContinuationsAsynchronously);
 wsU.MessageReceived += (type, root) =>
 {
+    if (type == WsMessageTypes.MessageEdited)
+    {
+        messageEditedForU.TrySetResult((
+            root.GetProperty("messageId").GetInt64(),
+            root.GetProperty("groupId").GetInt64(),
+            root.TryGetProperty("text", out var textEl) ? textEl.GetString() : null,
+            root.TryGetProperty("editedAt", out var editedEl) ? editedEl.GetString() : null));
+        return;
+    }
     if (type != WsMessageTypes.MessageNew) return;
     var dto = root.GetProperty("message").Deserialize<MessageDto>(JsonDefaults.Options);
     if (dto is not null && dto.Text == "Привет из теста клиента") messageNewForU.TrySetResult(dto);
@@ -187,6 +198,92 @@ if (last is not null)
 }
 var memberVm = new MemberItemViewModel(regU.User);
 Check("12. member presence tooltip contains name", memberVm.Tooltip.Contains(memberVm.DisplayName), memberVm.Tooltip);
+
+// 13. Редактирование собственного сообщения: REST + событие message_edited + история + ViewModel
+if (received is not null)
+{
+    const string editedText = "Изменённый текст сообщения";
+    var edited = await apiA.EditMessageAsync(general.Id, received.Id, editedText);
+    Check("13. edit own message", edited.Text == editedText && !string.IsNullOrEmpty(edited.EditedAt),
+        $"text={edited.Text} editedAt={edited.EditedAt}");
+
+    var editEvent = await Task.WhenAny(messageEditedForU.Task, Task.Delay(5000)) == messageEditedForU.Task
+        ? messageEditedForU.Task.Result
+        : default;
+    Check("13. message_edited delivered to group member",
+        editEvent.MessageId == received.Id && editEvent.GroupId == general.Id
+        && editEvent.Text == editedText && !string.IsNullOrEmpty(editEvent.EditedAt));
+
+    var historyEdited = await apiA.GetHistoryAsync(general.Id, null, 50);
+    var persisted = historyEdited.Messages.FirstOrDefault(m => m.Id == received.Id);
+    Check("13. edited text persisted in history",
+        persisted?.Text == editedText && !string.IsNullOrEmpty(persisted.EditedAt));
+
+    var vmEdited = new MessageItemViewModel(edited, regA.User.Id);
+    Check("13. view model displays edited mark and allows own edit", vmEdited.IsEdited && vmEdited.CanEdit);
+    if (last is not null)
+    {
+        var vmPlain = new MessageItemViewModel(last, regA.User.Id);
+        vmPlain.ApplyEdit("Текст после события", "2026-12-28T10:00:00.000Z");
+        Check("13. ApplyEdit updates text and edited mark",
+            vmPlain.Text == "Текст после события" && vmPlain.IsEdited);
+    }
+
+    var nonAuthorRejected = false;
+    try { await apiU.EditMessageAsync(general.Id, received.Id, "чужое сообщение"); }
+    catch (ApiException ex) { nonAuthorRejected = ex.ErrorKey == ErrorKeys.Forbidden && ex.StatusCode == 403; }
+    Check("13. non-author cannot edit", nonAuthorRejected);
+
+    var emptyEditRejected = false;
+    try { await apiA.EditMessageAsync(general.Id, received.Id, "   "); }
+    catch (ApiException ex) { emptyEditRejected = ex.ErrorKey == ErrorKeys.ValidationFailed && ex.StatusCode == 400; }
+    Check("13. empty edit rejected", emptyEditRejected);
+}
+
+// 14. Сброс пароля администратором: старый токен отозван, WS-сессия завершена, вход только с новым паролем
+var userTerminated = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+wsU.SessionTerminated += () => userTerminated.TrySetResult(true);
+var oldUserToken = apiU.Token!;
+var resetUser = await apiA.UpdateAdminUserAsync(regU.User.Id, new AdminUpdateUserRequest { Password = "newsecret123" });
+Check("14. admin resets user password", resetUser.Id == regU.User.Id);
+Check("14. active user session terminated",
+    await Task.WhenAny(userTerminated.Task, Task.Delay(5000)) == userTerminated.Task);
+
+var oldTokenRejected = false;
+apiU.Token = oldUserToken;
+try { await apiU.GetMeAsync(); }
+catch (ApiException ex) { oldTokenRejected = ex.StatusCode == 401; }
+Check("14. old user token rejected", oldTokenRejected);
+
+using (var apiUNew = new ApiClient())
+{
+    apiUNew.SetServer(baseUrl);
+    var loginNew = await apiUNew.LoginAsync(new LoginRequest { Username = regU.User.Username, Password = "newsecret123" });
+    Check("14. login with new password works", loginNew.Token.Length > 20);
+    var oldPasswordRejected = false;
+    try
+    {
+        using var apiUOld = new ApiClient();
+        apiUOld.SetServer(baseUrl);
+        await apiUOld.LoginAsync(new LoginRequest { Username = regU.User.Username, Password = "secret123" });
+    }
+    catch (ApiException ex) { oldPasswordRejected = ex.ErrorKey == ErrorKeys.InvalidCredentials; }
+    Check("14. old password rejected", oldPasswordRejected);
+}
+
+// 15. Нельзя снять роль с последнего администратора
+var lastAdminProtected = false;
+try { await apiA.UpdateAdminUserAsync(regA.User.Id, new AdminUpdateUserRequest { Role = "user" }); }
+catch (ApiException ex) { lastAdminProtected = ex.ErrorKey == ErrorKeys.Forbidden; }
+Check("15. last admin cannot be demoted", lastAdminProtected);
+Check("15. admin role preserved", (await apiA.GetMeAsync()).Role == "admin");
+
+// 16. Срок хранения серверных данных 0 — автоочистка ничего не удаляет
+var cleanupZero = await apiA.UpdateServerCleanupRetentionAsync(0);
+Check("16. retention 0 means unlimited", cleanupZero.RetentionDays == 0 && cleanupZero.NextRunAt is null,
+    $"days={cleanupZero.RetentionDays} next={cleanupZero.NextRunAt}");
+var cleanupRestored = await apiA.UpdateServerCleanupRetentionAsync(90);
+Check("16. retention restored", cleanupRestored.RetentionDays == 90);
 
 await wsA.StopAsync();
 await wsU.StopAsync();

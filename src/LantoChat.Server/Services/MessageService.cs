@@ -85,6 +85,31 @@ public sealed class MessageService
         return null;
     }
 
+    /// <summary>
+    /// Изменить текст собственного текстового сообщения. Редактировать можно только
+    /// подтверждённые, неудалённые сообщения вида text; администратор не может
+    /// редактировать чужие сообщения (но может удалить их).
+    /// </summary>
+    public async Task<(MessageDto? Message, string? Error)> EditTextAsync(
+        long userId, long groupId, long messageId, string? text, CancellationToken ct = default)
+    {
+        text = text?.Trim() ?? "";
+        if (text.Length == 0 || text.Length > MaxTextLength) return (null, ErrorKeys.ValidationFailed);
+
+        if (await _groups.GetByIdAsync(groupId, ct).ConfigureAwait(false) is null) return (null, ErrorKeys.GroupNotFound);
+        if (!await _groups.IsMemberAsync(groupId, userId, ct).ConfigureAwait(false)) return (null, ErrorKeys.NotGroupMember);
+
+        var row = await _messages.GetByIdAsync(messageId, ct).ConfigureAwait(false);
+        if (row is null || row.GroupId != groupId || row.DeletedAt is not null) return (null, ErrorKeys.MessageNotFound);
+        if (row.Kind != "text" || row.UserId != userId) return (null, ErrorKeys.Forbidden);
+
+        var editedAt = TimeUtil.NowIso();
+        if (!await _messages.UpdateTextAsync(messageId, text, editedAt, ct).ConfigureAwait(false))
+            return (null, ErrorKeys.MessageNotFound);
+
+        return (await BuildDtoAsync(messageId, userId, ct).ConfigureAwait(false), null);
+    }
+
     /// <summary>Построить DTO сообщения по его идентификатору (viewerId нужен для поля Mine у реакций).</summary>
     public async Task<MessageDto?> BuildDtoAsync(long messageId, long? viewerId = null, CancellationToken ct = default)
     {
@@ -126,6 +151,7 @@ public sealed class MessageService
             Text = row.Text,
             SystemEvent = row.SystemEvent,
             CreatedAt = row.CreatedAt,
+            EditedAt = row.EditedAt,
             Receipts = new List<ReceiptDto>(),
             Reactions = new List<ReactionDto>()
         };

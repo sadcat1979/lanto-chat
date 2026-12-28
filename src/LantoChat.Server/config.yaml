@@ -38,6 +38,7 @@ updates:
 cleanup:
   enabled: true
   schedule: "22:00"
+  # Срок хранения сообщений/файлов, дней; 0 — не удалять автоматически
   retention_days: 90
   cleanup_orphan_files: true
 

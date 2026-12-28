@@ -1,3 +1,4 @@
+using System.Net;
 using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Serialization;
@@ -75,7 +76,26 @@ try
     // Kestrel слушает порт из config.yaml (по умолчанию 7800).
     builder.WebHost.ConfigureKestrel(options =>
     {
-        options.ListenAnyIP(config.Server.Port);
+        // server.host: 0.0.0.0 / :: / * — все интерфейсы, localhost — только loopback,
+        // иначе конкретный IP-адрес. Раньше host игнорировался и сервер всегда слушал все интерфейсы.
+        var host = config.Server.Host?.Trim();
+        if (string.IsNullOrEmpty(host) || host is "0.0.0.0" or "::" or "*")
+        {
+            options.ListenAnyIP(config.Server.Port);
+        }
+        else if (string.Equals(host, "localhost", StringComparison.OrdinalIgnoreCase))
+        {
+            options.ListenLocalhost(config.Server.Port);
+        }
+        else if (IPAddress.TryParse(host, out var address))
+        {
+            options.Listen(address, config.Server.Port);
+        }
+        else
+        {
+            Log.Warning("Некорректный server.host «{Host}»; используются все интерфейсы", host);
+            options.ListenAnyIP(config.Server.Port);
+        }
         // Импорт ZIP-архива может быть большим (вложения); загрузка файлов идёт чанками по 512 КБ.
         options.Limits.MaxRequestBodySize = 8L * 1024 * 1024 * 1024;
     });

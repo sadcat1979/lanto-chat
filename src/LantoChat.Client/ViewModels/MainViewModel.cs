@@ -616,6 +616,38 @@ public sealed partial class MainViewModel : ObservableObject
         if (message is not null) Messages.Remove(message);
     }
 
+    /// <summary>
+    /// Изменить текст собственного сообщения: REST-запрос к серверу.
+    /// Остальные сессии и участники получат событие message_edited.
+    /// </summary>
+    public async Task EditMessageAsync(MessageItemViewModel? message, string text)
+    {
+        if (message is null || !message.CanEdit) return;
+        text = text.Trim();
+        if (text.Length == 0) return;
+        ErrorMessage = "";
+        try
+        {
+            var updated = await _api.EditMessageAsync(message.GroupId, message.Id, text).ConfigureAwait(false);
+            Post(() => message.ApplyEdit(updated.Text, updated.EditedAt));
+        }
+        catch (ApiException ex)
+        {
+            SetError(ex.LocalizedMessage);
+        }
+        catch (Exception)
+        {
+            SetError(LocalizationService.TE(ErrorKeys.InternalError));
+        }
+    }
+
+    /// <summary>Обновить текст сообщения в ленте по событию message_edited.</summary>
+    private void ApplyMessageEdited(long messageId, long groupId, string? text, string? editedAt)
+    {
+        var message = Messages.FirstOrDefault(m => m.Id == messageId && m.GroupId == groupId);
+        message?.ApplyEdit(text, editedAt);
+    }
+
     /// <summary>Открыть локальный файл вложения системным приложением.</summary>
     [RelayCommand]
     private void OpenLocalFile(MessageItemViewModel? message)
@@ -697,6 +729,20 @@ public sealed partial class MainViewModel : ObservableObject
                     {
                         var deletedId = deletedIdEl.GetInt64();
                         Post(() => RemoveMessage(deletedId));
+                    }
+                    break;
+
+                case WsMessageTypes.MessageEdited:
+                    // Автор изменил текст сообщения — обновляем ленту во всех сессиях участников.
+                    if (root.TryGetProperty("messageId", out var editedIdEl) && root.TryGetProperty("groupId", out var editedGroupEl))
+                    {
+                        var editedId = editedIdEl.GetInt64();
+                        var editedGroup = editedGroupEl.GetInt64();
+                        var editedText = root.TryGetProperty("text", out var editedTextEl) ? editedTextEl.GetString() : null;
+                        var editedAt = root.TryGetProperty("editedAt", out var editedAtEl) && editedAtEl.ValueKind == JsonValueKind.String
+                            ? editedAtEl.GetString()
+                            : null;
+                        Post(() => ApplyMessageEdited(editedId, editedGroup, editedText, editedAt));
                     }
                     break;
 

@@ -153,6 +153,11 @@ public sealed class ApiClient : IDisposable
     public Task DeleteMessageAsync(long groupId, long messageId, CancellationToken ct = default) =>
         SendNoContentAsync(HttpMethod.Delete, $"/api/groups/{groupId}/messages/{messageId}", null, ct);
 
+    /// <summary>Изменить текст собственного сообщения (PUT /api/groups/{groupId}/messages/{messageId}).</summary>
+    public Task<MessageDto> EditMessageAsync(long groupId, long messageId, string text, CancellationToken ct = default) =>
+        SendAsync<MessageDto>(HttpMethod.Put, $"/api/groups/{groupId}/messages/{messageId}",
+            new EditMessageRequest { Text = text }, ct);
+
     // ---------- Группы: управление (админ-панель) ----------
 
     /// <summary>Переименовать группу (PUT /api/groups/{id}).</summary>

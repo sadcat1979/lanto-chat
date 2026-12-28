@@ -39,8 +39,9 @@ public static class ConfigLoader
         if (config.Auth.BcryptWorkFactor is < 4 or > 16) config.Auth.BcryptWorkFactor = 11;
         if (config.Presence.HeartbeatIntervalSeconds <= 0) config.Presence.HeartbeatIntervalSeconds = 15;
         if (config.Presence.AwayAfterSeconds <= 0) config.Presence.AwayAfterSeconds = 60;
-        if (config.ClientCleanup.RetentionDays <= 0) config.ClientCleanup.RetentionDays = 30;
-        if (config.Cleanup.RetentionDays <= 0) config.Cleanup.RetentionDays = 90;
+        if (config.ClientCleanup.RetentionDays is <= 0 or > 3650) config.ClientCleanup.RetentionDays = 30;
+        // Для серверной очистки 0 — допустимое значение: данные не удаляются автоматически.
+        if (config.Cleanup.RetentionDays < 0 || config.Cleanup.RetentionDays > 3650) config.Cleanup.RetentionDays = 90;
         return config;
     }
 

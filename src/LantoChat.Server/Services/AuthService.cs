@@ -22,6 +22,9 @@ public sealed partial class AuthService
     private readonly ServerSettingsRepository _settings;
     private readonly ILogger<AuthService> _logger;
 
+    /// <summary>Сериализует регистрации: проверка «первый пользователь» и вставка должны быть атомарны.</summary>
+    private static readonly SemaphoreSlim RegistrationGate = new(1, 1);
+
     public AuthService(UserRepository users, GroupService groups, TokenService tokens, PasswordHasher hasher,
         ServerSettingsRepository settings, ILogger<AuthService> logger)
     {
@@ -55,6 +58,20 @@ public sealed partial class AuthService
 
     /// <summary>Зарегистрировать пользователя. Возвращает токен и DTO либо ключ ошибки.</summary>
     public async Task<(AuthResponse? Response, string? Error)> RegisterAsync(RegisterRequest request, CancellationToken ct = default)
+    {
+        // Иначе два одновременных первых запроса оба увидят COUNT(*)=0 и получат роль admin.
+        await RegistrationGate.WaitAsync(ct).ConfigureAwait(false);
+        try
+        {
+            return await RegisterCoreAsync(request, ct).ConfigureAwait(false);
+        }
+        finally
+        {
+            RegistrationGate.Release();
+        }
+    }
+
+    private async Task<(AuthResponse? Response, string? Error)> RegisterCoreAsync(RegisterRequest request, CancellationToken ct)
     {
         // После первого администратора саморегистрация закрыта, пока админ не включит её переключателем.
         if (!await IsRegistrationEnabledAsync(ct).ConfigureAwait(false))

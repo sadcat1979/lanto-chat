@@ -207,6 +207,18 @@
   <data name="message.delete_confirm" xml:space="preserve">
     <value>Delete the message? This action cannot be undone.</value>
   </data>
+  <data name="message.edit" xml:space="preserve">
+    <value>Edit message</value>
+  </data>
+  <data name="message.edit.title" xml:space="preserve">
+    <value>Edit message</value>
+  </data>
+  <data name="message.edit.hint" xml:space="preserve">
+    <value>Edit the message text. Recipients will see an “edited” mark.</value>
+  </data>
+  <data name="message.edited" xml:space="preserve">
+    <value>edited</value>
+  </data>
   <data name="status.sent" xml:space="preserve">
     <value>sent</value>
   </data>
@@ -660,7 +672,7 @@
     <value>Password</value>
   </data>
   <data name="admin.users.password_hint" xml:space="preserve">
-    <value>Empty — keep current password</value>
+    <value>Empty — keep current password. Changing the password signs the user out of all sessions.</value>
   </data>
   <data name="admin.users.is_admin" xml:space="preserve">
     <value>Administrator</value>

@@ -80,4 +80,17 @@ public sealed class MessageRepository
             new { Now = TimeUtil.NowIso(), Id = id }, cancellationToken: ct));
         return affected > 0;
     }
+
+    /// <summary>
+    /// Изменить текст неудалённого сообщения и зафиксировать время редактирования.
+    /// Возвращает true, если строка была обновлена.
+    /// </summary>
+    public async Task<bool> UpdateTextAsync(long id, string text, string editedAt, CancellationToken ct = default)
+    {
+        await using var conn = await _db.OpenAsync(ct);
+        var affected = await conn.ExecuteAsync(new CommandDefinition(
+            "UPDATE messages SET text = @Text, edited_at = @EditedAt WHERE id = @Id AND deleted_at IS NULL",
+            new { Id = id, Text = text, EditedAt = editedAt }, cancellationToken: ct));
+        return affected > 0;
+    }
 }

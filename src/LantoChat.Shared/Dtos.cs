@@ -82,6 +82,8 @@ public sealed class MessageDto
     public string? SystemEvent { get; set; }
     public AttachmentDto? Attachment { get; set; }
     public string CreatedAt { get; set; } = "";
+    /// <summary>Время последнего редактирования (ISO-8601 UTC); null — сообщение не изменялось.</summary>
+    public string? EditedAt { get; set; }
     public List<ReceiptDto>? Receipts { get; set; }
     public List<ReactionDto>? Reactions { get; set; }
     /// <summary>Клиентский идентификатор оптимистичного сообщения (возвращается отправителю в message_new).</summary>

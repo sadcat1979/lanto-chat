@@ -78,3 +78,9 @@ public sealed class ServerCleanupRetentionRequest
 {
     public int RetentionDays { get; set; }
 }
+
+/// <summary>Редактирование собственного текстового сообщения (PUT /api/groups/{groupId}/messages/{messageId}).</summary>
+public sealed class EditMessageRequest
+{
+    public string Text { get; set; } = "";
+}

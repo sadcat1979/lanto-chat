@@ -21,13 +21,18 @@ public sealed class AdminUsersController : ControllerBase
     private readonly GroupService _groups;
     private readonly SessionService _sessions;
     private readonly PasswordHasher _hasher;
+    private readonly TokenService _tokens;
 
-    public AdminUsersController(UserRepository users, GroupService groups, SessionService sessions, PasswordHasher hasher)
+    /// <summary>Сериализует изменения ролей, чтобы два администратора не сняли роль друг с друга одновременно.</summary>
+    private static readonly SemaphoreSlim UpdateGate = new(1, 1);
+
+    public AdminUsersController(UserRepository users, GroupService groups, SessionService sessions, PasswordHasher hasher, TokenService tokens)
     {
         _users = users;
         _groups = groups;
         _sessions = sessions;
         _hasher = hasher;
+        _tokens = tokens;
     }
 
     /// <summary>Создать пользователя. Новый пользователь вступает в системную группу.</summary>
@@ -72,6 +77,19 @@ public sealed class AdminUsersController : ControllerBase
     /// <summary>Изменить данные пользователя: логин, отображаемое имя, пароль, роль.</summary>
     [HttpPut("{id:long}")]
     public async Task<IActionResult> Update(long id, [FromBody] AdminUpdateUserRequest request, CancellationToken ct)
+    {
+        await UpdateGate.WaitAsync(ct).ConfigureAwait(false);
+        try
+        {
+            return await UpdateCoreAsync(id, request, ct).ConfigureAwait(false);
+        }
+        finally
+        {
+            UpdateGate.Release();
+        }
+    }
+
+    private async Task<IActionResult> UpdateCoreAsync(long id, AdminUpdateUserRequest request, CancellationToken ct)
     {
         var existing = await _users.GetByIdAsync(id, ct);
         if (existing is null) return ApiResults.NotFound(ErrorKeys.UserNotFound);
@@ -118,6 +136,14 @@ public sealed class AdminUsersController : ControllerBase
         }
 
         await _users.UpdateAsync(id, username, displayName, role, passwordHash, ct);
+
+        // Смена пароля администратором должна завершать все сессии пользователя:
+        // старые токены и уже открытые WebSocket-соединения больше не действительны.
+        if (passwordHash is not null)
+        {
+            await _tokens.RevokeAllForUserAsync(id, ct).ConfigureAwait(false);
+            await _sessions.TerminateAllForUserAsync(id, ct).ConfigureAwait(false);
+        }
 
         var user = await _users.GetByIdAsync(id, ct);
         var presence = await _sessions.GetPresenceAsync(user!.Id, ct);

@@ -179,6 +179,9 @@
                                         <StackPanel Orientation="Horizontal">
                                             <TextBlock Text="{Binding Author}" FontSize="12" FontWeight="SemiBold" Foreground="#374151" />
                                             <TextBlock Text="{Binding Time}" FontSize="11" Foreground="#9CA3AF" Margin="8,0,0,0" />
+                                            <TextBlock Text="{Binding [message.edited], Source={x:Static services:LocalizationService.Instance}}"
+                                                       FontSize="10" Foreground="#9CA3AF" Margin="6,0,0,0"
+                                                       Visibility="{Binding IsEdited, Converter={StaticResource BoolToVis}}" />
                                         </StackPanel>
                                         <!-- Текст с цветными эмодзи (спрайты Twemoji) -->
                                         <TextBlock helpers:EmojiText.Text="{Binding Text}" FontSize="13" TextWrapping="Wrap" Margin="0,2,0,0"

@@ -95,6 +95,12 @@ public sealed partial class MessageItemViewModel : ObservableObject
     /// <summary>Можно удалить сообщение: подтверждено сервером, не системное, автор сообщения или администратор.</summary>
     public bool CanDelete => Id > 0 && !IsSystem && (IsOwn || _isAdmin);
 
+    /// <summary>Можно редактировать сообщение: подтверждённое собственное текстовое сообщение.</summary>
+    public bool CanEdit => Id > 0 && !IsSystem && Kind == "text" && IsOwn;
+
+    /// <summary>Сообщение было отредактировано автором (показываем пометку «изменено»).</summary>
+    public bool IsEdited => !string.IsNullOrEmpty(Dto?.EditedAt);
+
     /// <summary>Символ статуса: ✓ (отправлено) или ✓✓ (доставлено/прочитано).</summary>
     public string StatusGlyph => Status switch
     {
@@ -205,6 +211,8 @@ public sealed partial class MessageItemViewModel : ObservableObject
         RaiseAttachmentChanged();
         OnPropertyChanged(nameof(CanReact));
         OnPropertyChanged(nameof(CanDelete));
+        OnPropertyChanged(nameof(CanEdit));
+        OnPropertyChanged(nameof(IsEdited));
 
         if (dto.Reactions is not null) ApplyReactions(dto.Reactions);
     }
@@ -255,6 +263,21 @@ public sealed partial class MessageItemViewModel : ObservableObject
         Status = status;
         if (receipts is not null) _receipts = receipts.ToList();
         RaiseStatusChanged();
+    }
+
+    /// <summary>Применить изменение текста сообщения (ответ PUT или событие message_edited).</summary>
+    public void ApplyEdit(string? text, string? editedAt)
+    {
+        if (IsSystem) return;
+        if (Dto is not null)
+        {
+            Dto.Text = text;
+            Dto.EditedAt = editedAt;
+        }
+        Text = text ?? "";
+        OnPropertyChanged(nameof(IsEdited));
+        OnPropertyChanged(nameof(AttachmentCaption));
+        OnPropertyChanged(nameof(HasAttachmentCaption));
     }
 
     /// <summary>Отметить сообщение как неотправленное (сервер вернул error или загрузка не удалась).</summary>

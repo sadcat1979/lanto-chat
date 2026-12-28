@@ -77,4 +77,35 @@ public sealed class MessagesController : ControllerBase
 
         return NoContent();
     }
+
+    /// <summary>
+    /// Изменить текст собственного сообщения. После сохранения участникам группы
+    /// рассылается message_edited с новым текстом и временем редактирования.
+    /// </summary>
+    [HttpPut("{messageId:long}")]
+    public async Task<IActionResult> Edit(long groupId, long messageId, [FromBody] EditMessageRequest request, CancellationToken ct)
+    {
+        var (message, error) = await _messages.EditTextAsync(User.GetUserId(), groupId, messageId, request.Text, ct);
+        if (error is not null)
+        {
+            return error switch
+            {
+                ErrorKeys.MessageNotFound or ErrorKeys.GroupNotFound => ApiResults.NotFound(error),
+                ErrorKeys.NotGroupMember or ErrorKeys.Forbidden => ApiResults.Forbidden(error),
+                _ => ApiResults.BadRequest(error)
+            };
+        }
+
+        var payload = JsonDefaults.Serialize(new
+        {
+            type = WsMessageTypes.MessageEdited,
+            groupId,
+            messageId,
+            text = message!.Text,
+            editedAt = message.EditedAt
+        });
+        await _connections.BroadcastToGroupAsync(groupId, payload, ct);
+
+        return Ok(message);
+    }
 }

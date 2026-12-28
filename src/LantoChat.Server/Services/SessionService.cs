@@ -182,6 +182,23 @@ public sealed class SessionService
         return (true, null);
     }
 
+    /// <summary>
+    /// Завершить все активные сессии пользователя (например, после смены пароля администратором).
+    /// Каждая сессия получает session_terminated, соединение закрывается в фоне.
+    /// </summary>
+    public async Task<int> TerminateAllForUserAsync(long userId, CancellationToken ct = default)
+    {
+        var active = await _sessions.GetActiveByUserIdAsync(userId, ct).ConfigureAwait(false);
+        var terminated = 0;
+        foreach (var session in active)
+        {
+            ct.ThrowIfCancellationRequested();
+            var (ok, _) = await TerminateAsync(session.Id, ct).ConfigureAwait(false);
+            if (ok) terminated++;
+        }
+        return terminated;
+    }
+
     /// <summary>Фоновое закрытие сокета завершённой сессии: ждём close handshake не дольше 2 секунд, затем прерываем.</summary>
     private static async Task CloseInBackgroundAsync(ClientConnection connection)
     {

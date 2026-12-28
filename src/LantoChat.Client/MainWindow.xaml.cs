@@ -175,7 +175,7 @@ public partial class MainWindow : Window
 
         var container = ItemsControl.ContainerFromElement(MessagesList, e.OriginalSource as DependencyObject) as ListBoxItem;
         var message = container?.DataContext as MessageItemViewModel;
-        if (message is null || (!message.CanReact && !message.CanDelete))
+        if (message is null || (!message.CanReact && !message.CanEdit && !message.CanDelete))
         {
             e.Handled = true;
             return;
@@ -211,6 +211,19 @@ public partial class MainWindow : Window
             ReactionBarPanel.Children.Add(more);
         }
 
+        // Редактирование собственного сообщения — правый клик → иконка карандаша.
+        if (message.CanEdit)
+        {
+            if (ReactionBarPanel.Children.Count > 0) AddReactionBarSeparator();
+            var edit = CreateReactionBarButton(BuildMenuEmoji("✏"), LocalizationService.T("message.edit"));
+            edit.Click += (_, _) =>
+            {
+                ReactionBarPopup.IsOpen = false;
+                OpenEditMessageDialog(vm, message);
+            };
+            ReactionBarPanel.Children.Add(edit);
+        }
+
         // Удаление сообщения (автор или администратор) — правый клик → иконка корзины.
         if (message.CanDelete)
         {
@@ -228,6 +241,16 @@ public partial class MainWindow : Window
 
         ReactionBarPopup.IsOpen = true;
         e.Handled = true;
+    }
+
+    /// <summary>Открыть диалог редактирования текста сообщения и отправить изменения на сервер.</summary>
+    private void OpenEditMessageDialog(MainViewModel vm, MessageItemViewModel message)
+    {
+        var dialog = new Views.EditMessageWindow(message.Text) { Owner = this };
+        if (dialog.ShowDialog() != true) return;
+        var text = dialog.MessageText.Trim();
+        if (text.Length == 0 || text == message.Text) return;
+        _ = vm.EditMessageAsync(message, text);
     }
 
     /// <summary>Вертикальный разделитель в полосе реакций.</summary>
