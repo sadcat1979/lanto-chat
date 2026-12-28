@@ -1,4 +1,5 @@
 using System.Collections.Specialized;
+using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.IO;
 using System.Windows;
@@ -20,9 +21,10 @@ namespace LantoChat.Client;
 /// </summary>
 public partial class MainWindow : Window
 {
-    private INotifyCollectionChanged? _messages;
+    private ObservableCollection<MessageItemViewModel>? _messages;
     private MainViewModel? _viewModel;
     private bool _loadingOlderMessages;
+    private bool _scrollToEndScheduled;
 
     public MainWindow()
     {
@@ -126,8 +128,11 @@ public partial class MainWindow : Window
         if (_messages is not null) _messages.CollectionChanged -= OnMessagesChanged;
         _messages = _viewModel?.Messages;
         if (_messages is not null) _messages.CollectionChanged += OnMessagesChanged;
+
+        var expected = _messages;
         Dispatcher.BeginInvoke(new Action(() =>
         {
+            if (!ReferenceEquals(_viewModel?.Messages, expected)) return;
             MessagesList.UpdateLayout();
             if (MessagesList.Items.Count > 0)
                 MessagesList.ScrollIntoView(MessagesList.Items[MessagesList.Items.Count - 1]);
@@ -140,7 +145,17 @@ public partial class MainWindow : Window
         if (e.Action != NotifyCollectionChangedAction.Add || MessagesList.Items.Count == 0) return;
         // Подгрузка старых сообщений вставляет их в начало — прокрутку сохраняет OnMessagesScrollChanged.
         if (e.NewStartingIndex < 0 || e.NewStartingIndex + (e.NewItems?.Count ?? 1) < MessagesList.Items.Count) return;
-        MessagesList.ScrollIntoView(MessagesList.Items[MessagesList.Items.Count - 1]);
+        // Нельзя вызывать ScrollIntoView синхронно внутри CollectionChanged: ListBox ещё не
+        // обработал добавление, и повторный вход в генерацию контейнеров создаёт второй
+        // визуальный ListBoxItem для того же сообщения (видимый дубль пузыря).
+        if (_scrollToEndScheduled) return;
+        _scrollToEndScheduled = true;
+        Dispatcher.BeginInvoke(new Action(() =>
+        {
+            _scrollToEndScheduled = false;
+            if (MessagesList.Items.Count > 0)
+                MessagesList.ScrollIntoView(MessagesList.Items[MessagesList.Items.Count - 1]);
+        }), DispatcherPriority.ContextIdle);
     }
 
     /// <summary>Кнопка «Профиль» в левой панели: открыть окно собственного профиля.</summary>
