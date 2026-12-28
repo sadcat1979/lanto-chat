@@ -1,4 +1,5 @@
 using System.IO;
+using System.Net.Http;
 using System.Text.Json;
 using LantoChat.Client.Services;
 using LantoChat.Client.ViewModels;
@@ -563,6 +564,83 @@ using (var apiU2 = new ApiClient())
     var historyAfterReopen = await apiA.GetHistoryAsync(reopened.Id, null, 50);
     Check("19. history survives closing and reopening",
         historyAfterReopen.Messages.Any(m => m.Text == "Приватное сообщение между устройствами"));
+}
+
+// 20. Обновление клиента через сервер: публикация, проверка версии, скачивание с докачкой,
+// контроль SHA-256 и корректная версия, которую клиент сообщает серверу.
+{
+    Check("20. client reports release version",
+        Version.TryParse(MachineInfoProvider.ClientVersion, out var reported) && reported >= new Version(1, 0, 10),
+        MachineInfoProvider.ClientVersion);
+
+    var updateDir = Path.Combine(Path.GetTempPath(), "lanto_update_test_" + Guid.NewGuid().ToString("N"));
+    Directory.CreateDirectory(updateDir);
+    try
+    {
+        var sourcePath = Path.Combine(updateDir, "update.bin");
+        var sourceBytes = new byte[200 * 1024];
+        new Random(12345).NextBytes(sourceBytes);
+        await File.WriteAllBytesAsync(sourcePath, sourceBytes);
+
+        var updatePushed = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        void OnUpdatePushed(string type, JsonElement root)
+        {
+            if (type == WsMessageTypes.ClientUpdateAvailable) updatePushed.TrySetResult(true);
+        }
+        wsA.MessageReceived += OnUpdatePushed;
+
+        var releaseVersion = MachineInfoProvider.ClientVersion;
+        try
+        {
+            await apiA.PublishClientUpdateAsync(sourcePath, releaseVersion, releaseVersion,
+                "Тестовое обновление", "Test update");
+            Check("20. publish pushes update notification to connected clients",
+                await Task.WhenAny(updatePushed.Task, Task.Delay(3000)) == updatePushed.Task);
+        }
+        finally
+        {
+            wsA.MessageReceived -= OnUpdatePushed;
+        }
+
+        var oldCheck = await apiA.CheckClientUpdateAsync("1.0.0");
+        Check("20. published update is offered to an old client",
+            oldCheck.UpdateAvailable && oldCheck.ForceUpdate && oldCheck.Version == releaseVersion
+            && oldCheck.Size == sourceBytes.Length && !string.IsNullOrEmpty(oldCheck.Sha256));
+        Check("20. published changelog is returned",
+            oldCheck.Changelog == "Тестовое обновление" || oldCheck.Changelog == "Test update",
+            oldCheck.Changelog ?? "none");
+        Check("20. server treats the current client version as up to date",
+            !(await apiA.CheckClientUpdateAsync(MachineInfoProvider.ClientVersion)).UpdateAvailable,
+            MachineInfoProvider.ClientVersion);
+
+        var updatePartPath = Path.Combine(updateDir, oldCheck.Filename!);
+        await File.WriteAllBytesAsync(updatePartPath, sourceBytes[..1000]);
+        await apiA.DownloadClientUpdateAsync(updatePartPath, oldCheck.Size, oldCheck.Sha256!);
+        Check("20. update downloads with resume and matches published bytes",
+            File.ReadAllBytes(updatePartPath).SequenceEqual(sourceBytes));
+
+        var badPartPath = updatePartPath + ".bad";
+        var integrityRejected = false;
+        try
+        {
+            await apiA.DownloadClientUpdateAsync(badPartPath, oldCheck.Size, new string('0', 64));
+        }
+        catch (ApiException ex)
+        {
+            integrityRejected = ex.ErrorKey == ErrorKeys.FileIntegrityFailed && !File.Exists(badPartPath);
+        }
+        Check("20. bad SHA-256 rejects and removes the partial download", integrityRejected);
+
+        using var raw = new HttpClient();
+        var incompatible = await raw.GetAsync(
+            $"{baseUrl}/api/client/check?current_version=99.0.0&protocol_version=0");
+        Check("20. incompatible protocol gets HTTP 426",
+            (int)incompatible.StatusCode == 426, $"status={(int)incompatible.StatusCode}");
+    }
+    finally
+    {
+        try { Directory.Delete(updateDir, recursive: true); } catch { /* временные файлы */ }
+    }
 }
 
 await wsA.StopAsync();

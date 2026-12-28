@@ -56,6 +56,7 @@ public static class WsMessageTypes
     public const string UserDeleted = "user_deleted";
     public const string CleanupCommand = "cleanup_command";
     public const string CleanupConfigUpdate = "cleanup_config_update";
+    public const string ClientUpdateAvailable = "client_update_available";
     public const string Error = "error";
 }
 

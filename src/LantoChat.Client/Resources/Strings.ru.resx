@@ -659,6 +659,9 @@
   <data name="updates.ready" xml:space="preserve">
     <value>Обновление {0} скачано. Приложение будет перезапущено для установки.</value>
   </data>
+  <data name="updates.auto_installing" xml:space="preserve">
+    <value>Скачано обновление {0}. Приложение будет перезапущено для установки.</value>
+  </data>
   <data name="updates.force_title" xml:space="preserve">
     <value>Требуется обновление</value>
   </data>
@@ -726,7 +729,7 @@
     <value>Сворачивать в трей при закрытии</value>
   </data>
   <data name="settings.auto_updates" xml:space="preserve">
-    <value>Устанавливать скачанные обновления при выходе</value>
+    <value>Автоматически скачивать и устанавливать обновления</value>
   </data>
   <data name="settings.notifications" xml:space="preserve">
     <value>Показывать уведомления о новых сообщениях</value>

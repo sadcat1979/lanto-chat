@@ -1,6 +1,7 @@
 using LantoChat.Server.Api;
 using LantoChat.Server.Services;
 using LantoChat.Shared;
+using LantoChat.Server.WebSockets;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -15,8 +16,13 @@ public sealed class AdminClientUpdateController : ControllerBase
     private const long MaxUpdateFileBytes = 512L * 1024 * 1024;
 
     private readonly ClientUpdateService _updates;
+    private readonly ConnectionManager _connections;
 
-    public AdminClientUpdateController(ClientUpdateService updates) => _updates = updates;
+    public AdminClientUpdateController(ClientUpdateService updates, ConnectionManager connections)
+    {
+        _updates = updates;
+        _connections = connections;
+    }
 
     /// <summary>
     /// Опубликовать обновление (multipart/form-data): file — exe, version, minVersion, changelogRu, changelogEn.
@@ -37,6 +43,18 @@ public sealed class AdminClientUpdateController : ControllerBase
         await using var stream = file.OpenReadStream();
         var (manifest, error) = await _updates.PublishAsync(stream, version, minVersion, changelogRu, changelogEn, ct);
         if (error is not null) return ApiResults.BadRequest(error);
+        if (manifest is null) return ApiResults.BadRequest(ErrorKeys.UpdateNotFound);
+
+        // Подключённые клиенты сразу узнают о публикации и начинают скачивание,
+        // не дожидаясь перезапуска или ручной проверки из трея.
+        await _connections.BroadcastAsync(JsonDefaults.Serialize(new
+        {
+            type = WsMessageTypes.ClientUpdateAvailable,
+            version = manifest.Version,
+            minVersion = manifest.MinVersion,
+            sha256 = manifest.Sha256,
+            size = manifest.Size
+        })).ConfigureAwait(false);
         return Ok(manifest);
     }
 }

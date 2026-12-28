@@ -1,6 +1,6 @@
 ; Инсталлятор сервера LantoChat: файлы + Windows-служба LantoChatServer (Automatic).
 ; Сборка: installer\build-installer.ps1 (ISCC.exe). Требует прав администратора.
-#define MyAppVersion "1.0.9"
+#define MyAppVersion "1.0.10"
 #define MyAppName "LantoChat Server"
 #define MyAppExeName "LantoChat.Server.exe"
 

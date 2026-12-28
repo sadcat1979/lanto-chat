@@ -1,4 +1,6 @@
 using System.Windows;
+using System.Text.Json;
+using System.IO;
 using LantoChat.Client.Models;
 using LantoChat.Client.Services;
 using LantoChat.Client.ViewModels;
@@ -34,6 +36,9 @@ public partial class App : Application
 
     /// <summary>Пути из контекстного меню, пришедшие до готовности главного окна (например, во время входа).</summary>
     private readonly List<string> _pendingExternalPaths = new();
+
+    /// <summary>1 — уже выполняется проверка/скачивание/установка обновления (защита от параллельных запусков).</summary>
+    private int _updateBusy;
 
     protected override async void OnStartup(StartupEventArgs e)
     {
@@ -101,16 +106,18 @@ public partial class App : Application
                     AuthStore.Clear();
                     saved = null;
                 }
-                catch
+                catch (Exception ex)
                 {
                     // Сервер недоступен — покажем окно входа с заполненными полями.
+                    LogClientError("saved-session", ex);
                 }
             }
 
             ShowLogin(saved);
         }
-        catch (Exception)
+        catch (Exception ex)
         {
+            LogClientError("startup", ex);
             ShowLogin(null);
         }
     }
@@ -237,6 +244,11 @@ public partial class App : Application
                 window.Close();
                 ShowMain(auth);
             }
+            catch (Exception ex)
+            {
+                LogClientError("login", ex);
+                throw;
+            }
             finally
             {
                 _switchInProgress = false;
@@ -302,6 +314,19 @@ public partial class App : Application
 
         // Трей: проверить обновления (скачивание и установка — этап 26).
         tray.CheckUpdatesRequested += () => _ = CheckUpdatesAsync(window);
+
+        // Автообновление: после каждого подключения/переподключения, а также
+        // по push от сервера в момент публикации новой версии.
+        void OnUpdateCheckTriggered()
+        {
+            _ = CheckUpdatesAutomaticallyAsync(tray);
+        }
+        _ws.Connected += OnUpdateCheckTriggered;
+        void OnUpdateMessage(string type, JsonElement root)
+        {
+            if (type == WsMessageTypes.ClientUpdateAvailable) OnUpdateCheckTriggered();
+        }
+        _ws.MessageReceived += OnUpdateMessage;
 
         // Трей: смена языка без перезапуска.
         tray.LanguageRequested += async lang =>
@@ -381,6 +406,8 @@ public partial class App : Application
         window.Closed += (_, _) =>
         {
             LocalizationService.Instance.LanguageChanged -= languageHandler;
+            _ws.Connected -= OnUpdateCheckTriggered;
+            _ws.MessageReceived -= OnUpdateMessage;
             tray.Dispose();
             toast.Dispose();
             if (!_switchInProgress && Windows.Count == 0) Shutdown();
@@ -451,6 +478,9 @@ public partial class App : Application
     /// </summary>
     private async Task CheckUpdatesAsync(Window owner)
     {
+        if (Interlocked.Exchange(ref _updateBusy, 1) != 0) return;
+        try
+        {
         var caption = LocalizationService.T("updates.title");
         try
         {
@@ -492,6 +522,9 @@ public partial class App : Application
                     caption, MessageBoxButton.OK, MessageBoxImage.Information);
 
                 installer.StartUpdater(path, check.Sha256);
+                // Установка уже запущена и произойдёт сразу после выхода. Убираем pending,
+                // чтобы OnExit не запустил второй апдейтер и не устроил гонку замены файла.
+                UpdateInstaller.ClearPending();
                 // Апдейтер дождётся завершения этого процесса, заменит exe и перезапустит клиент.
                 Application.Current.Shutdown();
             }
@@ -512,5 +545,78 @@ public partial class App : Application
             MessageBox.Show(owner, LocalizationService.T("updates.check_error"),
                 caption, MessageBoxButton.OK, MessageBoxImage.Warning);
         }
+        }
+        finally
+        {
+            Volatile.Write(ref _updateBusy, 0);
+        }
     }
+
+    /// <summary>
+    /// Автоматическое обновление подключённого клиента: проверка версии на сервере,
+    /// скачивание с проверкой SHA-256, запуск апдейтера и перезапуск на новой версии.
+    /// Запускается при каждом подключении/переподключении и по push-событию публикации.
+    /// </summary>
+    private async Task CheckUpdatesAutomaticallyAsync(TrayIconService tray)
+    {
+        if (!SettingsService.Instance.Current.AutoInstallUpdatesOnExit) return;
+        if (Interlocked.Exchange(ref _updateBusy, 1) != 0) return;
+        try
+        {
+            if (!SettingsService.Instance.Current.AutoInstallUpdatesOnExit) return;
+
+            var check = await _api.CheckClientUpdateAsync(MachineInfoProvider.ClientVersion).ConfigureAwait(false);
+            if (!check.UpdateAvailable || string.IsNullOrEmpty(check.Version)
+                || string.IsNullOrEmpty(check.Sha256))
+                return;
+
+            var installer = new UpdateInstaller();
+            var path = await installer.DownloadAsync(_api, check).ConfigureAwait(false);
+
+            // Пользователь мог выключить автообновление, пока файл скачивался.
+            if (!SettingsService.Instance.Current.AutoInstallUpdatesOnExit) return;
+
+            try
+            {
+                await Dispatcher.InvokeAsync(() =>
+                {
+                    tray.ShowBalloon(LocalizationService.T("app.title"),
+                        string.Format(LocalizationService.T("updates.auto_installing"), check.Version));
+                });
+            }
+            catch
+            {
+                // Уведомление не должно мешать установке.
+            }
+
+            installer.StartUpdater(path, check.Sha256);
+            // Установка уже запущена; не позволяем OnExit запустить второй апдейтер.
+            UpdateInstaller.ClearPending();
+            await Dispatcher.InvokeAsync(() => Application.Current.Shutdown());
+        }
+        catch
+        {
+            // Нет связи или временная ошибка — повторим при следующем подключении/публикации.
+        }
+        finally
+        {
+            Volatile.Write(ref _updateBusy, 0);
+        }
+    }
+
+    /// <summary>Записать неожиданную ошибку запуска/входа в logs\startup-error.log (без секретов).</summary>
+    private static void LogClientError(string stage, Exception ex)
+    {
+        try
+        {
+            ClientPaths.Ensure(ClientPaths.Logs);
+            File.AppendAllText(Path.Combine(ClientPaths.Logs, "startup-error.log"),
+                $"{DateTime.Now:yyyy-MM-dd HH:mm:ss.fff} [{stage}]{Environment.NewLine}{ex}{Environment.NewLine}{Environment.NewLine}");
+        }
+        catch
+        {
+            // Журнал не должен маскировать исходную ошибку.
+        }
+    }
+
 }

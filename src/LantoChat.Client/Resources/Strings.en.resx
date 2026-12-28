@@ -659,6 +659,9 @@
   <data name="updates.ready" xml:space="preserve">
     <value>Update {0} downloaded. The application will restart to install it.</value>
   </data>
+  <data name="updates.auto_installing" xml:space="preserve">
+    <value>Update {0} downloaded. The application will restart to install it.</value>
+  </data>
   <data name="updates.force_title" xml:space="preserve">
     <value>Update required</value>
   </data>
@@ -726,7 +729,7 @@
     <value>Minimize to tray on close</value>
   </data>
   <data name="settings.auto_updates" xml:space="preserve">
-    <value>Install downloaded updates on exit</value>
+    <value>Automatically download and install updates</value>
   </data>
   <data name="settings.notifications" xml:space="preserve">
     <value>Show notifications about new messages</value>

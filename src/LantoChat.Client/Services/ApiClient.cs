@@ -173,7 +173,7 @@ public sealed class ApiClient : IDisposable
     /// <summary>Проверить наличие обновления клиента: GET /api/client/check (426 — версия несовместима).</summary>
     public Task<UpdateCheckResponse> CheckClientUpdateAsync(string currentVersion, CancellationToken ct = default) =>
         SendAsync<UpdateCheckResponse>(HttpMethod.Get,
-            $"/api/client/check?current_version={Uri.EscapeDataString(currentVersion)}&locale={Uri.EscapeDataString(MachineInfoProvider.Locale)}",
+            $"/api/client/check?current_version={Uri.EscapeDataString(currentVersion)}&locale={Uri.EscapeDataString(MachineInfoProvider.Locale)}&protocol_version={Protocol.Version}",
             null, ct);
 
     // ---------- Группы и сообщения ----------
