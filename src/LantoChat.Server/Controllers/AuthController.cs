@@ -78,6 +78,6 @@ public sealed class AuthController : ControllerBase
         if (user is null) return ApiResults.Unauthorized(ErrorKeys.Unauthorized);
         var presence = await _sessions.GetPresenceAsync(user.Id, ct);
         var activeSessions = await _sessions.GetActiveSessionCountAsync(user.Id, ct);
-        return Ok(DtoMapper.ToDto(user, presence, activeSessions));
+        return Ok(DtoMapper.ToDto(user, presence, activeSessions, _auth.IsDefaultPassword(user)));
     }
 }

@@ -1,10 +1,13 @@
 using LantoChat.Server.Api;
 using LantoChat.Server.Models;
+using LantoChat.Server.Security;
 using LantoChat.Server.Services;
 using LantoChat.Server.Storage;
+using LantoChat.Server.WebSockets;
 using LantoChat.Shared;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Data.Sqlite;
 
 namespace LantoChat.Server.Controllers;
 
@@ -17,12 +20,19 @@ public sealed class UsersController : ControllerBase
     private readonly UserRepository _users;
     private readonly SessionService _sessions;
     private readonly ClientCleanupSection _clientCleanup;
+    private readonly AuthService _auth;
+    private readonly TokenService _tokens;
+    private readonly ConnectionManager _connections;
 
-    public UsersController(UserRepository users, SessionService sessions, ClientCleanupSection clientCleanup)
+    public UsersController(UserRepository users, SessionService sessions, ClientCleanupSection clientCleanup,
+        AuthService auth, TokenService tokens, ConnectionManager connections)
     {
         _users = users;
         _sessions = sessions;
         _clientCleanup = clientCleanup;
+        _auth = auth;
+        _tokens = tokens;
+        _connections = connections;
     }
 
     /// <summary>Список всех пользователей.</summary>
@@ -48,7 +58,7 @@ public sealed class UsersController : ControllerBase
         if (user is null) return ApiResults.Unauthorized(ErrorKeys.Unauthorized);
         var presence = await _sessions.GetPresenceAsync(user.Id, ct);
         var activeSessions = await _sessions.GetActiveSessionCountAsync(user.Id, ct);
-        return Ok(DtoMapper.ToDto(user, presence, activeSessions));
+        return Ok(DtoMapper.ToDto(user, presence, activeSessions, _auth.IsDefaultPassword(user)));
     }
 
     /// <summary>Профиль текущего пользователя: данные, все активные сессии, последняя очистка и срок хранения.</summary>
@@ -58,6 +68,75 @@ public sealed class UsersController : ControllerBase
         var user = await _users.GetByIdAsync(User.GetUserId(), ct);
         if (user is null) return ApiResults.Unauthorized(ErrorKeys.Unauthorized);
         return Ok(await BuildProfileAsync(user, includeSessions: true, ct));
+    }
+
+    /// <summary>Переименовать себя: изменить свой логин и отображаемое имя.</summary>
+    [HttpPut("me")]
+    public async Task<IActionResult> UpdateMe([FromBody] UpdateProfileRequest request, CancellationToken ct)
+    {
+        var userId = User.GetUserId();
+        var existing = await _users.GetByIdAsync(userId, ct);
+        if (existing is null) return ApiResults.Unauthorized(ErrorKeys.Unauthorized);
+
+        var username = (request.Username ?? "").Trim();
+        if (!AuthService.UsernameRegex().IsMatch(username))
+            return ApiResults.BadRequest(ErrorKeys.UsernameInvalid);
+
+        var taken = await _users.GetByUsernameAsync(username, ct);
+        if (taken is not null && taken.Id != userId)
+            return ApiResults.Conflict(ErrorKeys.UsernameTaken);
+
+        var displayName = string.IsNullOrWhiteSpace(request.DisplayName) ? username : request.DisplayName.Trim();
+        if (displayName.Length > 64) displayName = displayName[..64];
+
+        try
+        {
+            await _users.UpdateAsync(userId, username, displayName, null, null, ct);
+        }
+        catch (SqliteException ex) when (ex.SqliteErrorCode == 19)
+        {
+            return ApiResults.Conflict(ErrorKeys.UsernameTaken);
+        }
+
+        var user = await _users.GetByIdAsync(userId, ct);
+        if (user is null) return ApiResults.Unauthorized(ErrorKeys.Unauthorized);
+        var presence = await _sessions.GetPresenceAsync(user.Id, ct);
+        var activeSessions = await _sessions.GetActiveSessionCountAsync(user.Id, ct);
+
+        // Остальным сессиям сообщаем новое имя (без служебного флага пароля).
+        await _connections.BroadcastAsync(JsonDefaults.Serialize(new
+        {
+            type = WsMessageTypes.UserUpdated,
+            user = DtoMapper.ToDto(user, presence, activeSessions)
+        }));
+
+        return Ok(DtoMapper.ToDto(user, presence, activeSessions, _auth.IsDefaultPassword(user)));
+    }
+
+    /// <summary>
+    /// Сменить собственный пароль. Остальные сессии и токены завершаются,
+    /// текущая сессия (SessionId из запроса) остаётся активной.
+    /// </summary>
+    [HttpPut("me/password")]
+    public async Task<IActionResult> ChangePassword([FromBody] ChangePasswordRequest request, CancellationToken ct)
+    {
+        var userId = User.GetUserId();
+        var (user, error) = await _auth.ChangePasswordAsync(userId, request.CurrentPassword, request.NewPassword, ct);
+        if (error is not null)
+        {
+            return error switch
+            {
+                ErrorKeys.UserNotFound or ErrorKeys.Unauthorized => ApiResults.Unauthorized(error),
+                _ => ApiResults.BadRequest(error)
+            };
+        }
+
+        await _tokens.RevokeAllExceptAsync(userId, Request.GetBearerToken(), ct);
+        await _sessions.TerminateAllForUserAsync(userId, request.SessionId, ct);
+
+        var presence = await _sessions.GetPresenceAsync(userId, ct);
+        var activeSessions = await _sessions.GetActiveSessionCountAsync(userId, ct);
+        return Ok(DtoMapper.ToDto(user!, presence, activeSessions, _auth.IsDefaultPassword(user!)));
     }
 
     /// <summary>Профиль пользователя по идентификатору. Сессии видны только администратору.</summary>
@@ -79,7 +158,7 @@ public sealed class UsersController : ControllerBase
         if (user is null) return ApiResults.NotFound(ErrorKeys.UserNotFound);
         var presence = await _sessions.GetPresenceAsync(user.Id, ct);
         var activeSessions = await _sessions.GetActiveSessionCountAsync(user.Id, ct);
-        return Ok(DtoMapper.ToDto(user, presence, activeSessions));
+        return Ok(DtoMapper.ToDto(user, presence, activeSessions, _auth.IsDefaultPassword(user)));
     }
 
     /// <summary>Собрать профиль: пользователь + presence + сессии + сведения о клиентской очистке.</summary>
@@ -90,7 +169,7 @@ public sealed class UsersController : ControllerBase
 
         var profile = new UserProfileDto
         {
-            User = DtoMapper.ToDto(user, presence, activeSessions),
+            User = DtoMapper.ToDto(user, presence, activeSessions, _auth.IsDefaultPassword(user)),
             CleanupRetentionDays = _clientCleanup.RetentionDays,
             LastCleanupAt = await _sessions.GetLastCleanupAtAsync(user.Id, ct)
         };

@@ -71,7 +71,8 @@ public sealed class AdminUsersController : ControllerBase
         var user = await _users.GetByIdAsync(userId, ct);
         var presence = await _sessions.GetPresenceAsync(userId, ct);
         var activeSessions = await _sessions.GetActiveSessionCountAsync(userId, ct);
-        return Ok(DtoMapper.ToDto(user!, presence, activeSessions));
+        return Ok(DtoMapper.ToDto(user!, presence, activeSessions,
+            _hasher.Verify(DefaultAdminCredentials.Password, user!.PasswordHash)));
     }
 
     /// <summary>Изменить данные пользователя: логин, отображаемое имя, пароль, роль.</summary>
@@ -142,13 +143,14 @@ public sealed class AdminUsersController : ControllerBase
         if (passwordHash is not null)
         {
             await _tokens.RevokeAllForUserAsync(id, ct).ConfigureAwait(false);
-            await _sessions.TerminateAllForUserAsync(id, ct).ConfigureAwait(false);
+            await _sessions.TerminateAllForUserAsync(id, ct: ct).ConfigureAwait(false);
         }
 
         var user = await _users.GetByIdAsync(id, ct);
         var presence = await _sessions.GetPresenceAsync(user!.Id, ct);
         var activeSessions = await _sessions.GetActiveSessionCountAsync(user.Id, ct);
-        return Ok(DtoMapper.ToDto(user, presence, activeSessions));
+        return Ok(DtoMapper.ToDto(user, presence, activeSessions,
+            _hasher.Verify(DefaultAdminCredentials.Password, user.PasswordHash)));
     }
 
     /// <summary>Нормализация роли: известны только "admin" и "user"; пусто → "user".</summary>

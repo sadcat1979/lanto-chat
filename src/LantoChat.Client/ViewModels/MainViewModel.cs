@@ -178,6 +178,8 @@ public sealed partial class MainViewModel : ObservableObject
 
     partial void OnHasMoreChanged(bool value) => OnPropertyChanged(nameof(ShowLoadMore));
 
+    partial void OnUserDisplayNameChanged(string value) => OnPropertyChanged(nameof(Title));
+
     partial void OnIsLoadingHistoryChanged(bool value)
     {
         OnPropertyChanged(nameof(ShowLoadMore));
@@ -616,6 +618,37 @@ public sealed partial class MainViewModel : ObservableObject
         if (message is not null) Messages.Remove(message);
     }
 
+    /// <summary>Применить новые данные собственного профиля (после переименования или смены пароля).</summary>
+    public void ApplyOwnProfile(UserDto user)
+    {
+        _auth.Username = user.Username;
+        _auth.DisplayName = user.DisplayName;
+        _auth.Role = user.Role;
+        _auth.IsDefaultPassword = user.IsDefaultPassword;
+        UserDisplayName = string.IsNullOrEmpty(user.DisplayName) ? user.Username : user.DisplayName;
+        AuthStore.Save(_auth);
+        OnPropertyChanged(nameof(IsAdmin));
+    }
+
+    /// <summary>Пользователь переименовал себя — обновить автора его сообщений и участника в шапке.</summary>
+    private void ApplyUserUpdated(UserDto user)
+    {
+        var name = string.IsNullOrEmpty(user.DisplayName) ? user.Username : user.DisplayName;
+        foreach (var message in Messages.Where(m => m.UserId == user.Id))
+            message.ApplyAuthorName(name);
+        var member = Members.FirstOrDefault(m => m.Id == user.Id);
+        member?.Apply(user);
+        if (user.Id == _auth.UserId)
+        {
+            // Событие user_updated не содержит служебный флаг пароля: обновляем только имя,
+            // не сбрасывая IsDefaultPassword и роль, полученные от /api/auth/me или смены пароля.
+            _auth.Username = user.Username;
+            _auth.DisplayName = user.DisplayName;
+            UserDisplayName = name;
+            AuthStore.Save(_auth);
+        }
+    }
+
     /// <summary>
     /// Изменить текст собственного сообщения: REST-запрос к серверу.
     /// Остальные сессии и участники получат событие message_edited.
@@ -760,6 +793,14 @@ public sealed partial class MainViewModel : ObservableObject
                         // Если пользователь не в списке участников (например, только что зарегистрировался) — обновить состав.
                         if (Members.All(m => m.Id != pUid) && SelectedGroup is not null)
                             _ = LoadMembersAsync(SelectedGroup.Id);
+                    }
+                    break;
+
+                case WsMessageTypes.UserUpdated:
+                    if (root.TryGetProperty("user", out var updatedUserEl))
+                    {
+                        var updatedUser = updatedUserEl.Deserialize<UserDto>(JsonDefaults.Options);
+                        if (updatedUser is not null) Post(() => ApplyUserUpdated(updatedUser));
                     }
                     break;
 

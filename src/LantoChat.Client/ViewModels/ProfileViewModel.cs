@@ -22,17 +22,20 @@ public sealed partial class ProfileViewModel : ObservableObject
     private readonly string? _currentSessionId;
     private readonly long? _targetUserId;
     private readonly bool _viewerIsAdmin;
+    private readonly Action<UserDto>? _onOwnProfileUpdated;
 
     /// <param name="api">Клиент REST API.</param>
     /// <param name="currentSessionId">Идентификатор текущей WS-сессии (для пометки «это устройство»).</param>
     /// <param name="targetUserId">null — собственный профиль; иначе — профиль пользователя с этим id.</param>
     /// <param name="viewerIsAdmin">Текущий пользователь — администратор (может видеть и завершать сессии).</param>
-    public ProfileViewModel(ApiClient api, string? currentSessionId, long? targetUserId = null, bool viewerIsAdmin = false)
+    public ProfileViewModel(ApiClient api, string? currentSessionId, long? targetUserId = null,
+        bool viewerIsAdmin = false, Action<UserDto>? onOwnProfileUpdated = null)
     {
         _api = api;
         _currentSessionId = currentSessionId;
         _targetUserId = targetUserId;
         _viewerIsAdmin = viewerIsAdmin;
+        _onOwnProfileUpdated = onOwnProfileUpdated;
 
         // Чекбокс «Разрешить очистку при недоступности сервера» хранится в settings.json клиента.
         _allowOfflineCleanup = SettingsService.Instance.Current.ClientCleanupEnabled;
@@ -100,6 +103,16 @@ public sealed partial class ProfileViewModel : ObservableObject
     [ObservableProperty]
     private bool _hasStatus;
 
+    /// <summary>Поля редактирования собственного профиля (логин и отображаемое имя).</summary>
+    [ObservableProperty]
+    private string _editUsername = "";
+
+    [ObservableProperty]
+    private string _editDisplayName = "";
+
+    /// <summary>Показывать блок переименования себя (только в собственном профиле).</summary>
+    public bool CanEditOwnProfile => IsOwnProfile;
+
     /// <summary>Заголовок окна: «Профиль» или «Профиль: Имя».</summary>
     [ObservableProperty]
     private string _windowTitle = "";
@@ -140,6 +153,38 @@ public sealed partial class ProfileViewModel : ObservableObject
     [RelayCommand]
     private Task RefreshAsync() => LoadAsync();
 
+    /// <summary>Переименовать себя: сохранить новый логин и отображаемое имя.</summary>
+    [RelayCommand]
+    private async Task SaveOwnProfileAsync()
+    {
+        if (!IsOwnProfile) return;
+        HasStatus = false;
+        HasError = false;
+        ErrorText = "";
+        try
+        {
+            var updated = await _api.UpdateMyProfileAsync(new UpdateProfileRequest
+            {
+                Username = EditUsername.Trim(),
+                DisplayName = EditDisplayName.Trim()
+            });
+            _onOwnProfileUpdated?.Invoke(updated);
+            await LoadAsync();
+            HasStatus = true;
+            StatusText = Loc["profile.edit.saved"];
+        }
+        catch (ApiException ex)
+        {
+            HasError = true;
+            ErrorText = ex.LocalizedMessage;
+        }
+        catch
+        {
+            HasError = true;
+            ErrorText = Loc["profile.edit.error"];
+        }
+    }
+
     /// <summary>Завершить активную сессию пользователя (только администратор).</summary>
     [RelayCommand]
     private async Task TerminateSessionAsync(SessionItemViewModel? session)
@@ -178,6 +223,11 @@ public sealed partial class ProfileViewModel : ObservableObject
         var user = profile.User;
         DisplayName = string.IsNullOrEmpty(user.DisplayName) ? user.Username : user.DisplayName;
         Username = user.Username;
+        if (IsOwnProfile)
+        {
+            EditUsername = user.Username;
+            EditDisplayName = user.DisplayName;
+        }
         RoleText = user.Role == "admin" ? Loc["profile.role.admin"] : Loc["profile.role.user"];
         PresenceText = user.Presence switch
         {

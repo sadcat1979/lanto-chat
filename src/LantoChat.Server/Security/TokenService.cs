@@ -82,6 +82,18 @@ public sealed class TokenService
             cancellationToken: ct));
     }
 
+    /// <summary>Отозвать все токены пользователя, кроме текущего (смена собственного пароля).</summary>
+    public async Task RevokeAllExceptAsync(long userId, string? tokenToKeep, CancellationToken ct = default)
+    {
+        var keepHash = string.IsNullOrWhiteSpace(tokenToKeep) ? null : HashToken(tokenToKeep);
+        await using var conn = await _db.OpenAsync(ct);
+        await conn.ExecuteAsync(new CommandDefinition(
+            @"UPDATE tokens SET revoked_at = @Now
+              WHERE user_id = @UserId AND revoked_at IS NULL
+                AND (@KeepHash IS NULL OR token_hash <> @KeepHash)",
+            new { Now = TimeUtil.NowIso(), UserId = userId, KeepHash = keepHash }, cancellationToken: ct));
+    }
+
     /// <summary>Сгенерировать криптографически стойкий токен (32 байта, base64url).</summary>
     private static string GenerateToken()
     {

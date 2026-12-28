@@ -7,12 +7,14 @@ namespace LantoChat.Server.Services;
 public static class DtoMapper
 {
     /// <summary>Пользователь БД → UserDto. Presence подставляется вызывающим кодом (по умолчанию offline).</summary>
-    public static UserDto ToDto(UserRow row, string presence = "offline", int activeSessions = 0) => new()
+    public static UserDto ToDto(UserRow row, string presence = "offline", int activeSessions = 0,
+        bool isDefaultPassword = false) => new()
     {
         Id = row.Id,
         Username = row.Username,
         DisplayName = row.DisplayName,
         Role = row.Role,
+        IsDefaultPassword = isDefaultPassword,
         Presence = presence,
         LastSeenAt = row.LastSeenAt,
         ActiveSessions = activeSessions

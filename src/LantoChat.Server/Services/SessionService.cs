@@ -186,13 +186,14 @@ public sealed class SessionService
     /// Завершить все активные сессии пользователя (например, после смены пароля администратором).
     /// Каждая сессия получает session_terminated, соединение закрывается в фоне.
     /// </summary>
-    public async Task<int> TerminateAllForUserAsync(long userId, CancellationToken ct = default)
+    public async Task<int> TerminateAllForUserAsync(long userId, string? exceptSessionId = null, CancellationToken ct = default)
     {
         var active = await _sessions.GetActiveByUserIdAsync(userId, ct).ConfigureAwait(false);
         var terminated = 0;
         foreach (var session in active)
         {
             ct.ThrowIfCancellationRequested();
+            if (session.Id == exceptSessionId) continue;
             var (ok, _) = await TerminateAsync(session.Id, ct).ConfigureAwait(false);
             if (ok) terminated++;
         }

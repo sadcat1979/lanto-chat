@@ -34,7 +34,7 @@ public sealed partial class LoginViewModel : ObservableObject
 
     /// <summary>Открыта ли самостоятельная регистрация на сервере (кнопка «Регистрация»).</summary>
     [ObservableProperty]
-    private bool _registrationEnabled = true;
+    private bool _registrationEnabled;
 
     /// <summary>Автозапуск клиента вместе с Windows (галка прямо на форме входа).</summary>
     [ObservableProperty]
@@ -130,9 +130,19 @@ public sealed partial class LoginViewModel : ObservableObject
         var username = Username.Trim();
         var password = Password;
 
-        if (server.Length == 0 || username.Length == 0 || password.Length == 0)
+        if (server.Length == 0)
         {
-            ErrorMessage = LocalizationService.TE(ErrorKeys.ValidationFailed);
+            ErrorMessage = LocalizationService.T("login.error_server_required");
+            return;
+        }
+        if (username.Length == 0)
+        {
+            ErrorMessage = LocalizationService.T("login.error_username_required");
+            return;
+        }
+        if (password.Length == 0)
+        {
+            ErrorMessage = LocalizationService.T("login.error_password_required");
             return;
         }
 
@@ -165,7 +175,8 @@ public sealed partial class LoginViewModel : ObservableObject
                 UserId = response.User.Id,
                 Username = response.User.Username,
                 DisplayName = response.User.DisplayName,
-                Role = response.User.Role
+                Role = response.User.Role,
+                IsDefaultPassword = response.User.IsDefaultPassword
             });
         }
         catch (ApiException ex)

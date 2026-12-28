@@ -118,16 +118,25 @@
     <value>Регистрация…</value>
   </data>
   <data name="login.hint" xml:space="preserve">
-    <value>Первый зарегистрированный пользователь становится администратором сервера.</value>
+    <value>Самостоятельная регистрация по умолчанию отключена. Учётную запись создаёт администратор.</value>
   </data>
   <data name="login.error_server" xml:space="preserve">
     <value>Не удалось подключиться к серверу</value>
   </data>
   <data name="login.registration_off" xml:space="preserve">
-    <value>Самостоятельная регистрация отключена администратором.</value>
+    <value>Самостоятельная регистрация отключена. Обратитесь к администратору.</value>
   </data>
   <data name="login.autostart" xml:space="preserve">
     <value>Автозапуск при входе в Windows</value>
+  </data>
+  <data name="login.error_server_required" xml:space="preserve">
+    <value>Укажите адрес сервера</value>
+  </data>
+  <data name="login.error_username_required" xml:space="preserve">
+    <value>Укажите логин</value>
+  </data>
+  <data name="login.error_password_required" xml:space="preserve">
+    <value>Укажите пароль</value>
   </data>
 
   <!-- Главное окно -->
@@ -239,8 +248,20 @@
   <data name="error.auth.invalid_credentials" xml:space="preserve">
     <value>Неверный логин или пароль</value>
   </data>
+  <data name="error.auth.invalid_password" xml:space="preserve">
+    <value>Неверный пароль</value>
+  </data>
+  <data name="error.auth.password_same" xml:space="preserve">
+    <value>Новый пароль совпадает с текущим</value>
+  </data>
+  <data name="error.auth.password_default_forbidden" xml:space="preserve">
+    <value>Нельзя установить временный пароль по умолчанию</value>
+  </data>
+  <data name="error.auth.registration_disabled" xml:space="preserve">
+    <value>Самостоятельная регистрация отключена администратором</value>
+  </data>
   <data name="error.user.not_found" xml:space="preserve">
-    <value>Пользователь не найден</value>
+    <value>Пользователь с таким логином не найден</value>
   </data>
   <data name="error.user.username_taken" xml:space="preserve">
     <value>Логин уже занят</value>
@@ -514,6 +535,51 @@
   </data>
   <data name="profile.terminate.error" xml:space="preserve">
     <value>Не удалось завершить сессию</value>
+  </data>
+  <data name="profile.edit.title" xml:space="preserve">
+    <value>Изменить свои данные</value>
+  </data>
+  <data name="profile.edit.username" xml:space="preserve">
+    <value>Логин</value>
+  </data>
+  <data name="profile.edit.display_name" xml:space="preserve">
+    <value>Отображаемое имя</value>
+  </data>
+  <data name="profile.edit.save" xml:space="preserve">
+    <value>Сохранить</value>
+  </data>
+  <data name="profile.edit.saved" xml:space="preserve">
+    <value>Профиль обновлён</value>
+  </data>
+  <data name="profile.edit.error" xml:space="preserve">
+    <value>Не удалось обновить профиль</value>
+  </data>
+  <data name="admin.default_password.title" xml:space="preserve">
+    <value>Смена пароля администратора</value>
+  </data>
+  <data name="admin.default_password.message" xml:space="preserve">
+    <value>Вы вошли с временным паролем по умолчанию. Смените его, чтобы защитить административную консоль.</value>
+  </data>
+  <data name="admin.default_password.new" xml:space="preserve">
+    <value>Новый пароль</value>
+  </data>
+  <data name="admin.default_password.confirm" xml:space="preserve">
+    <value>Повторите новый пароль</value>
+  </data>
+  <data name="admin.default_password.change" xml:space="preserve">
+    <value>Сменить пароль</value>
+  </data>
+  <data name="admin.default_password.later" xml:space="preserve">
+    <value>Позже</value>
+  </data>
+  <data name="admin.default_password.mismatch" xml:space="preserve">
+    <value>Пароли не совпадают</value>
+  </data>
+  <data name="admin.default_password.short" xml:space="preserve">
+    <value>Пароль должен быть не короче 6 символов</value>
+  </data>
+  <data name="admin.default_password.changed" xml:space="preserve">
+    <value>Пароль изменён</value>
   </data>
   <data name="updates.changelog" xml:space="preserve">
     <value>Что нового:</value>

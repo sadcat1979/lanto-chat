@@ -33,20 +33,136 @@ using var apiU = new ApiClient();
 apiA.SetServer(baseUrl);
 apiU.SetServer(baseUrl);
 
-// 1. Регистрация
+// 1. Чистая БД: сервер сам создаёт LanChatAdmin с временным паролем, регистрация по умолчанию закрыта
 var suffix = DateTime.UtcNow.Ticks % 1_000_000;
-var regA = await apiA.RegisterAsync(new RegisterRequest { Username = $"admin{suffix}", DisplayName = "Admin Test", Password = "secret123" });
-apiA.Token = regA.Token;
-Check("1. register admin (token, id)", regA.Token.Length > 10 && regA.User.Id > 0);
-Check("1. self-registration closed after first admin", !(await apiA.GetRegistrationStatusAsync()).Enabled);
+Check("1. self-registration disabled by default", !(await apiA.GetRegistrationStatusAsync()).Enabled);
 
-// После первого администратора саморегистрация закрыта по умолчанию:
-// админ включает её, чтобы тестовый пользователь мог зарегистрироваться.
+var publicRegistrationRejected = false;
+try
+{
+    await apiU.RegisterAsync(new RegisterRequest
+    {
+        Username = $"user{suffix}", DisplayName = "User Test", Password = "secret123"
+    });
+}
+catch (ApiException ex) { publicRegistrationRejected = ex.ErrorKey == ErrorKeys.RegistrationDisabled; }
+Check("1. public registration rejected while disabled", publicRegistrationRejected);
+
+var unknownLoginRejected = false;
+try
+{
+    await apiA.LoginAsync(new LoginRequest { Username = $"missing{suffix}", Password = "x" });
+}
+catch (ApiException ex) { unknownLoginRejected = ex.ErrorKey == ErrorKeys.UserNotFound; }
+Check("1. login reports unknown user", unknownLoginRejected);
+
+var wrongPasswordRejected = false;
+try
+{
+    await apiA.LoginAsync(new LoginRequest
+    {
+        Username = DefaultAdminCredentials.Username, Password = "wrong-password"
+    });
+}
+catch (ApiException ex) { wrongPasswordRejected = ex.ErrorKey == ErrorKeys.InvalidPassword; }
+Check("1. login reports wrong password", wrongPasswordRejected);
+
+var regA = await apiA.LoginAsync(new LoginRequest
+{
+    Username = DefaultAdminCredentials.Username, Password = DefaultAdminCredentials.Password
+});
+apiA.Token = regA.Token;
+Check("1. default admin created (LanChatAdmin, role=admin)",
+    regA.User.Id > 0 && regA.User.Username == DefaultAdminCredentials.Username && regA.User.Role == "admin");
+Check("1. default password detected for admin", regA.User.IsDefaultPassword);
+
+// Смена временного пароля: текущий токен остаётся, остальные токены отзываются.
+using var apiAdminOther = new ApiClient();
+apiAdminOther.SetServer(baseUrl);
+var otherAdminLogin = await apiAdminOther.LoginAsync(new LoginRequest
+{
+    Username = DefaultAdminCredentials.Username, Password = DefaultAdminCredentials.Password
+});
+apiAdminOther.Token = otherAdminLogin.Token;
+
+var newAdminPassword = "AdminNewPass123!";
+var changedAdmin = await apiA.ChangePasswordAsync(new ChangePasswordRequest
+{
+    CurrentPassword = DefaultAdminCredentials.Password, NewPassword = newAdminPassword
+});
+Check("1. admin changes default password", !changedAdmin.IsDefaultPassword);
+Check("1. current admin token kept after password change", (await apiA.GetMeAsync()).Username == DefaultAdminCredentials.Username);
+
+var otherAdminTokenRevoked = false;
+try { await apiAdminOther.GetMeAsync(); }
+catch (ApiException ex) { otherAdminTokenRevoked = ex.StatusCode == 401; }
+Check("1. other admin token revoked after self password change", otherAdminTokenRevoked);
+
+var defaultPasswordRejected = false;
+try
+{
+    await apiA.LoginAsync(new LoginRequest
+    {
+        Username = DefaultAdminCredentials.Username, Password = DefaultAdminCredentials.Password
+    });
+}
+catch (ApiException ex) { defaultPasswordRejected = ex.ErrorKey == ErrorKeys.InvalidPassword; }
+Check("1. old default password no longer logs in", defaultPasswordRejected);
+
+var loginAdminNew = await apiA.LoginAsync(new LoginRequest
+{
+    Username = DefaultAdminCredentials.Username, Password = newAdminPassword
+});
+Check("1. login with new admin password works", loginAdminNew.Token.Length > 20 && !loginAdminNew.User.IsDefaultPassword);
+
+var samePasswordRejected = false;
+try
+{
+    await apiA.ChangePasswordAsync(new ChangePasswordRequest
+    {
+        CurrentPassword = newAdminPassword, NewPassword = newAdminPassword
+    });
+}
+catch (ApiException ex) { samePasswordRejected = ex.ErrorKey == ErrorKeys.PasswordSame; }
+Check("1. same password rejected", samePasswordRejected);
+
+var defaultAsNewRejected = false;
+try
+{
+    await apiA.ChangePasswordAsync(new ChangePasswordRequest
+    {
+        CurrentPassword = newAdminPassword, NewPassword = DefaultAdminCredentials.Password
+    });
+}
+catch (ApiException ex) { defaultAsNewRejected = ex.ErrorKey == ErrorKeys.PasswordDefaultForbidden; }
+Check("1. default password cannot be set again", defaultAsNewRejected);
+
+// Админ включает регистрацию, чтобы создать обычного пользователя; после этого снова выключает.
 await apiA.SetAdminRegistrationAsync(true);
 var regU = await apiU.RegisterAsync(new RegisterRequest { Username = $"user{suffix}", DisplayName = "User Test", Password = "secret123" });
 apiU.Token = regU.Token;
 Check("1. register user", regU.User.Role == "user", regU.User.Role);
 await apiA.SetAdminRegistrationAsync(false);
+
+// 1b. Любой залогиненный пользователь может переименовать себя (логин и отображаемое имя)
+var originalUsername = regU.User.Username;
+var renamedUsername = $"renamed{suffix}";
+var renamed = await apiU.UpdateMyProfileAsync(new UpdateProfileRequest
+{
+    Username = renamedUsername, DisplayName = "Renamed User"
+});
+Check("1b. user renames self", renamed.Username == renamedUsername && renamed.DisplayName == "Renamed User");
+Check("1b. token remains valid after self rename", (await apiU.GetMeAsync()).Username == renamedUsername);
+regU.User.Username = renamed.Username;
+regU.User.DisplayName = renamed.DisplayName;
+
+var oldUsernameRejected = false;
+try
+{
+    await apiU.LoginAsync(new LoginRequest { Username = originalUsername, Password = "secret123" });
+}
+catch (ApiException ex) { oldUsernameRejected = ex.ErrorKey == ErrorKeys.UserNotFound; }
+Check("1b. login with old self-renamed username reports user not found", oldUsernameRejected);
 
 // 2. REST: me, users, groups, history
 var me = await apiA.GetMeAsync();
@@ -267,7 +383,7 @@ using (var apiUNew = new ApiClient())
         apiUOld.SetServer(baseUrl);
         await apiUOld.LoginAsync(new LoginRequest { Username = regU.User.Username, Password = "secret123" });
     }
-    catch (ApiException ex) { oldPasswordRejected = ex.ErrorKey == ErrorKeys.InvalidCredentials; }
+    catch (ApiException ex) { oldPasswordRejected = ex.ErrorKey == ErrorKeys.InvalidPassword; }
     Check("14. old password rejected", oldPasswordRejected);
 }
 

@@ -118,16 +118,25 @@
     <value>Signing up…</value>
   </data>
   <data name="login.hint" xml:space="preserve">
-    <value>The first registered user becomes the server administrator.</value>
+    <value>Self-registration is disabled by default. Accounts are created by the administrator.</value>
   </data>
   <data name="login.error_server" xml:space="preserve">
     <value>Could not connect to the server</value>
   </data>
   <data name="login.registration_off" xml:space="preserve">
-    <value>Self-registration is disabled by the administrator.</value>
+    <value>Self-registration is disabled. Contact the administrator.</value>
   </data>
   <data name="login.autostart" xml:space="preserve">
     <value>Start automatically when Windows starts</value>
+  </data>
+  <data name="login.error_server_required" xml:space="preserve">
+    <value>Enter the server address</value>
+  </data>
+  <data name="login.error_username_required" xml:space="preserve">
+    <value>Enter the username</value>
+  </data>
+  <data name="login.error_password_required" xml:space="preserve">
+    <value>Enter the password</value>
   </data>
 
   <!-- Main window -->
@@ -239,8 +248,20 @@
   <data name="error.auth.invalid_credentials" xml:space="preserve">
     <value>Invalid username or password</value>
   </data>
+  <data name="error.auth.invalid_password" xml:space="preserve">
+    <value>Incorrect password</value>
+  </data>
+  <data name="error.auth.password_same" xml:space="preserve">
+    <value>The new password matches the current one</value>
+  </data>
+  <data name="error.auth.password_default_forbidden" xml:space="preserve">
+    <value>The temporary default password cannot be used</value>
+  </data>
+  <data name="error.auth.registration_disabled" xml:space="preserve">
+    <value>Self-registration is disabled by the administrator</value>
+  </data>
   <data name="error.user.not_found" xml:space="preserve">
-    <value>User not found</value>
+    <value>User with this username was not found</value>
   </data>
   <data name="error.user.username_taken" xml:space="preserve">
     <value>Username is already taken</value>
@@ -514,6 +535,51 @@
   </data>
   <data name="profile.terminate.error" xml:space="preserve">
     <value>Failed to terminate session</value>
+  </data>
+  <data name="profile.edit.title" xml:space="preserve">
+    <value>Edit your details</value>
+  </data>
+  <data name="profile.edit.username" xml:space="preserve">
+    <value>Username</value>
+  </data>
+  <data name="profile.edit.display_name" xml:space="preserve">
+    <value>Display name</value>
+  </data>
+  <data name="profile.edit.save" xml:space="preserve">
+    <value>Save</value>
+  </data>
+  <data name="profile.edit.saved" xml:space="preserve">
+    <value>Profile updated</value>
+  </data>
+  <data name="profile.edit.error" xml:space="preserve">
+    <value>Could not update profile</value>
+  </data>
+  <data name="admin.default_password.title" xml:space="preserve">
+    <value>Change administrator password</value>
+  </data>
+  <data name="admin.default_password.message" xml:space="preserve">
+    <value>You are signed in with the temporary default password. Change it to protect the administrator console.</value>
+  </data>
+  <data name="admin.default_password.new" xml:space="preserve">
+    <value>New password</value>
+  </data>
+  <data name="admin.default_password.confirm" xml:space="preserve">
+    <value>Confirm new password</value>
+  </data>
+  <data name="admin.default_password.change" xml:space="preserve">
+    <value>Change password</value>
+  </data>
+  <data name="admin.default_password.later" xml:space="preserve">
+    <value>Later</value>
+  </data>
+  <data name="admin.default_password.mismatch" xml:space="preserve">
+    <value>Passwords do not match</value>
+  </data>
+  <data name="admin.default_password.short" xml:space="preserve">
+    <value>Password must be at least 6 characters long</value>
+  </data>
+  <data name="admin.default_password.changed" xml:space="preserve">
+    <value>Password changed</value>
   </data>
   <data name="updates.changelog" xml:space="preserve">
     <value>What's new:</value>

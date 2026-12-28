@@ -175,6 +175,9 @@ try
     // Системная группа "general" должна существовать до первого запроса.
     await app.Services.GetRequiredService<GroupService>().EnsureSystemGroupAsync();
 
+    // На пустой базе создаём первого администратора LanChatAdmin с временным паролем.
+    await app.Services.GetRequiredService<AuthService>().EnsureDefaultAdminAsync();
+
     // После перезапуска сервера живых сессий нет — прошлые помечаем неактивными.
     await app.Services.GetRequiredService<SessionService>().DeactivateAllOnStartupAsync();
 

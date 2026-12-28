@@ -29,6 +29,9 @@ public partial class App : Application
     /// <summary>Модель представления главного окна текущей сессии (для команд извне).</summary>
     private MainViewModel? _mainVm;
 
+    /// <summary>Состояние входа текущей сессии (обновляется при переименовании/смене пароля).</summary>
+    private AuthState? _auth;
+
     /// <summary>Пути из контекстного меню, пришедшие до готовности главного окна (например, во время входа).</summary>
     private readonly List<string> _pendingExternalPaths = new();
 
@@ -87,6 +90,7 @@ public partial class App : Application
                     saved.Username = me.Username;
                     saved.DisplayName = me.DisplayName;
                     saved.Role = me.Role;
+                    saved.IsDefaultPassword = me.IsDefaultPassword;
                     AuthStore.Save(saved);
                     ShowMain(saved);
                     return;
@@ -206,6 +210,14 @@ public partial class App : Application
             return;
         }
 
+        // Администратор с паролем по умолчанию при входе в админ-консоль получает запрос на смену пароля.
+        if (_auth is { IsDefaultPassword: true, Role: "admin" })
+        {
+            var prompt = new ChangeDefaultPasswordWindow(_api, _ws.SessionId,
+                updated => _mainVm?.ApplyOwnProfile(updated)) { Owner = owner };
+            prompt.ShowDialog();
+        }
+
         _adminWindow = new AdminWindow(_api) { Owner = owner };
         _adminWindow.Closed += (_, _) => _adminWindow = null;
         _adminWindow.Show();
@@ -243,6 +255,7 @@ public partial class App : Application
     /// <summary>Показать главное окно чата, иконку в трее, Toast-уведомления и запустить WebSocket-клиент.</summary>
     private void ShowMain(AuthState auth)
     {
+        _auth = auth;
         var settings = SettingsService.Instance;
         var vm = new MainViewModel(_api, _ws, auth);
         var window = new MainWindow { DataContext = vm };
@@ -260,7 +273,8 @@ public partial class App : Application
         // Окно собственного профиля: сессии (мультилогин) и сведения о клиентской очистке.
         vm.ProfileRequested += () =>
         {
-            var profile = new ProfileWindow(_api, _ws.SessionId) { Owner = window };
+            var profile = new ProfileWindow(_api, _ws.SessionId,
+                onOwnProfileUpdated: updated => _mainVm?.ApplyOwnProfile(updated)) { Owner = window };
             profile.Show();
         };
 
@@ -335,6 +349,7 @@ public partial class App : Application
                 _api.Token = null;
                 AuthStore.Clear();
                 window.Close();
+                _auth = null;
                 ShowLogin(new AuthState { ServerUrl = auth.ServerUrl, Username = auth.Username });
             }
             finally
@@ -354,6 +369,7 @@ public partial class App : Application
                 _api.Token = null;
                 AuthStore.Clear();
                 window.Close();
+                _auth = null;
                 ShowLogin(new AuthState { ServerUrl = auth.ServerUrl, Username = auth.Username });
             }
             finally

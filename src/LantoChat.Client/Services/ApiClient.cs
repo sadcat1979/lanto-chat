@@ -107,6 +107,14 @@ public sealed class ApiClient : IDisposable
     public Task<UserProfileDto> GetMyProfileAsync(CancellationToken ct = default) =>
         SendAsync<UserProfileDto>(HttpMethod.Get, "/api/users/me/profile", null, ct);
 
+    /// <summary>Переименовать себя: изменить логин и отображаемое имя (PUT /api/users/me).</summary>
+    public Task<UserDto> UpdateMyProfileAsync(UpdateProfileRequest request, CancellationToken ct = default) =>
+        SendAsync<UserDto>(HttpMethod.Put, "/api/users/me", request, ct);
+
+    /// <summary>Сменить собственный пароль (PUT /api/users/me/password).</summary>
+    public Task<UserDto> ChangePasswordAsync(ChangePasswordRequest request, CancellationToken ct = default) =>
+        SendAsync<UserDto>(HttpMethod.Put, "/api/users/me/password", request, ct);
+
     /// <summary>Профиль пользователя по идентификатору.</summary>
     public Task<UserProfileDto> GetUserProfileAsync(long userId, CancellationToken ct = default) =>
         SendAsync<UserProfileDto>(HttpMethod.Get, $"/api/users/{userId}/profile", null, ct);

@@ -15,6 +15,22 @@ public sealed class LoginRequest
     public string Password { get; set; } = "";
 }
 
+/// <summary>Смена собственного пароля (текущий пароль обязателен).</summary>
+public sealed class ChangePasswordRequest
+{
+    public string CurrentPassword { get; set; } = "";
+    public string NewPassword { get; set; } = "";
+    /// <summary>Идентификатор текущей WS-сессии, которую не нужно завершать при смене пароля.</summary>
+    public string? SessionId { get; set; }
+}
+
+/// <summary>Изменение собственного логина и отображаемого имени.</summary>
+public sealed class UpdateProfileRequest
+{
+    public string Username { get; set; } = "";
+    public string DisplayName { get; set; } = "";
+}
+
 /// <summary>Ответ на успешную регистрацию/вход: токен и данные пользователя.</summary>
 public sealed class AuthResponse
 {

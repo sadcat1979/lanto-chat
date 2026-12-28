@@ -280,6 +280,15 @@ public sealed partial class MessageItemViewModel : ObservableObject
         OnPropertyChanged(nameof(HasAttachmentCaption));
     }
 
+    /// <summary>Обновить отображаемое имя автора (пользователь переименовал себя).</summary>
+    public void ApplyAuthorName(string? authorName)
+    {
+        if (string.IsNullOrEmpty(authorName)) return;
+        if (Dto is not null) Dto.UserName = authorName;
+        Author = authorName;
+        if (IsSystem) Text = FormatSystemEvent(Dto?.SystemEvent, Author);
+    }
+
     /// <summary>Отметить сообщение как неотправленное (сервер вернул error или загрузка не удалась).</summary>
     public void MarkFailed()
     {

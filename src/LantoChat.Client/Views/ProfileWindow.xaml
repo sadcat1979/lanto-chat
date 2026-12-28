@@ -4,7 +4,7 @@
         xmlns:services="clr-namespace:LantoChat.Client.Services"
         xmlns:vm="clr-namespace:LantoChat.Client.ViewModels"
         Title="{Binding WindowTitle}"
-        Width="560" Height="620" MinWidth="460" MinHeight="420"
+        Width="560" Height="680" MinWidth="460" MinHeight="480"
         WindowStartupLocation="CenterOwner" Background="#FFFFFF"
         AutomationProperties.AutomationId="ProfileWindow">
     <DockPanel Margin="18">
@@ -33,6 +33,40 @@
                     Content="{Binding [profile.refresh], Source={x:Static services:LocalizationService.Instance}}"
                     Command="{Binding RefreshCommand}" />
         </Grid>
+
+        <!-- Переименование себя (только собственный профиль) -->
+        <Border DockPanel.Dock="Top" Background="#F9FAFB" BorderBrush="#E5E7EB" BorderThickness="1"
+                CornerRadius="8" Padding="10" Margin="0,12,0,0"
+                Visibility="{Binding CanEditOwnProfile, Converter={StaticResource BoolToVis}}">
+            <StackPanel>
+                <TextBlock Text="{Binding [profile.edit.title], Source={x:Static services:LocalizationService.Instance}}"
+                           FontSize="13" FontWeight="SemiBold" />
+                <Grid Margin="0,8,0,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Margin="0,0,8,0">
+                        <TextBlock Text="{Binding [profile.edit.username], Source={x:Static services:LocalizationService.Instance}}"
+                                   FontSize="11" Foreground="#374151" />
+                        <TextBox AutomationProperties.AutomationId="ProfileEditUsername"
+                                 Text="{Binding EditUsername, UpdateSourceTrigger=PropertyChanged}"
+                                 Margin="0,3,0,0" Padding="4,2" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="1">
+                        <TextBlock Text="{Binding [profile.edit.display_name], Source={x:Static services:LocalizationService.Instance}}"
+                                   FontSize="11" Foreground="#374151" />
+                        <TextBox AutomationProperties.AutomationId="ProfileEditDisplayName"
+                                 Text="{Binding EditDisplayName, UpdateSourceTrigger=PropertyChanged}"
+                                 Margin="0,3,0,0" Padding="4,2" />
+                    </StackPanel>
+                </Grid>
+                <Button AutomationProperties.AutomationId="ProfileSaveButton"
+                        Content="{Binding [profile.edit.save], Source={x:Static services:LocalizationService.Instance}}"
+                        Command="{Binding SaveOwnProfileCommand}" HorizontalAlignment="Right"
+                        Margin="0,8,0,0" Padding="14,4" FontSize="12" />
+            </StackPanel>
+        </Border>
 
         <!-- Очистка клиентских данных (только собственный профиль) -->
         <Border DockPanel.Dock="Bottom" BorderBrush="#E5E7EB" BorderThickness="0,1,0,0" Padding="0,12,0,0" Margin="0,12,0,0"

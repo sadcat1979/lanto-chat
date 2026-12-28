@@ -1,7 +1,7 @@
 ; Инсталлятор клиента LantoChat: файлы, ярлыки, контекстное меню Explorer и
 ; sparse-пакет Windows 11. Пользовательская установка без прав администратора.
 ; Сборка: installer\build-installer.ps1 (ISCC.exe).
-#define MyAppVersion "1.0.3"
+#define MyAppVersion "1.0.4"
 #define MyAppName "LantoChat"
 #define MyAppExeName "LantoChat.Client.exe"
 

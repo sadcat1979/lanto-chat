@@ -13,4 +13,6 @@ public sealed class AuthState
     public string Username { get; set; } = "";
     public string DisplayName { get; set; } = "";
     public string Role { get; set; } = "user";
+    /// <summary>У администратора всё ещё установлен пароль по умолчанию.</summary>
+    public bool IsDefaultPassword { get; set; }
 }

@@ -7,6 +7,8 @@ public sealed class UserDto
     public string Username { get; set; } = "";
     public string DisplayName { get; set; } = "";
     public string Role { get; set; } = "user";
+    /// <summary>Пароль пользователя совпадает с паролем администратора по умолчанию.</summary>
+    public bool IsDefaultPassword { get; set; }
     /// <summary>Агрегированный статус присутствия: online / away / offline.</summary>
     public string? Presence { get; set; }
     public string? LastSeenAt { get; set; }

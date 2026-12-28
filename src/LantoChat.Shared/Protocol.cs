@@ -52,6 +52,7 @@ public static class WsMessageTypes
     public const string SessionConnected = "session_connected";
     public const string SessionDisconnected = "session_disconnected";
     public const string SessionTerminated = "session_terminated";
+    public const string UserUpdated = "user_updated";
     public const string CleanupCommand = "cleanup_command";
     public const string CleanupConfigUpdate = "cleanup_config_update";
     public const string Error = "error";
@@ -73,6 +74,9 @@ public static class ErrorKeys
     public const string Unauthorized = "auth.unauthorized";
     public const string Forbidden = "auth.forbidden";
     public const string InvalidCredentials = "auth.invalid_credentials";
+    public const string InvalidPassword = "auth.invalid_password";
+    public const string PasswordSame = "auth.password_same";
+    public const string PasswordDefaultForbidden = "auth.password_default_forbidden";
     public const string RegistrationDisabled = "auth.registration_disabled";
     public const string UserNotFound = "user.not_found";
     public const string UsernameTaken = "user.username_taken";
