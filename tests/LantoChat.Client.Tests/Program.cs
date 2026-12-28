@@ -278,6 +278,15 @@ Check("3. general chat notified user connected",
     connectedNotice is not null && connectedNotice.Kind == "system"
     && connectedNotice.SystemEvent == SystemEvents.UserConnected && connectedNotice.UserId == regU.User.Id);
 
+// Участники группы должны приходить с реальным presence, а счётчик онлайн — обновляться.
+var membersWithPresence = await apiA.GetGroupMembersAsync(general.Id);
+Check("3. group members include online presence",
+    membersWithPresence.Where(u => u.Id == regA.User.Id || u.Id == regU.User.Id).All(u => u.Presence == "online"),
+    string.Join(", ", membersWithPresence.Select(u => $"{u.Username}={u.Presence}")));
+var generalAfterConnect = (await apiA.GetGroupsAsync()).First(g => g.Id == general.Id);
+Check("3. general group online count is current", generalAfterConnect.OnlineCount >= 2,
+    $"online={generalAfterConnect.OnlineCount}/{generalAfterConnect.MemberCount}");
+
 // 4. Отправка текста от admin: user1 получает message_new с clientMessageId
 var clientId = Guid.NewGuid().ToString("N");
 await wsA.SendAsync(new { type = WsMessageTypes.SendMessage, groupId = general.Id, text = "Привет из теста клиента", clientMessageId = clientId });

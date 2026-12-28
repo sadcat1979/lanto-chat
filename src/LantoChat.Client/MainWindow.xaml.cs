@@ -71,6 +71,13 @@ public partial class MainWindow : Window
         if (DataContext is MainViewModel vm) vm.RequestAdmin();
     }
 
+    /// <summary>Открыть полный профиль собеседника приватного чата из правой панели.</summary>
+    private void OnOpenPrivatePartnerProfileClick(object sender, RoutedEventArgs e)
+    {
+        if (DataContext is MainViewModel vm && vm.PrivatePartner is { } partner)
+            vm.RequestUserProfile(partner.Id);
+    }
+
     /// <summary>
     /// Правый клик по участнику в шапке чата: контекстное меню «Открыть профиль».
     /// </summary>

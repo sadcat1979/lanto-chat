@@ -192,7 +192,12 @@ public sealed class GroupService
         foreach (var id in ids)
         {
             var user = await _users.GetByIdAsync(id, ct);
-            if (user is not null) result.Add(DtoMapper.ToDto(user));
+            if (user is not null)
+            {
+                var presence = await _sessions.GetPresenceAsync(id, ct).ConfigureAwait(false);
+                var activeSessions = await _sessions.GetActiveSessionCountAsync(id, ct).ConfigureAwait(false);
+                result.Add(DtoMapper.ToDto(user, presence, activeSessions));
+            }
         }
         return (result, null);
     }

@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using System.Collections.Specialized;
 using System.IO;
 using System.Text.Json;
+using System.Windows.Media;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using LantoChat.Client.Models;
@@ -21,6 +22,7 @@ public sealed partial class MainViewModel : ObservableObject
     private readonly AuthState _auth;
     private readonly AttachmentService _attachments;
     private readonly SynchronizationContext? _ui;
+    private readonly Dictionary<long, (string? UpdatedAt, ImageSource? Image)> _memberAvatarCache = new();
 
     /// <summary>Обработчик событий синхронизации состояния между сессиями пользователя.</summary>
     private readonly SessionSyncHandler _sessionSync = new();
@@ -168,6 +170,22 @@ public sealed partial class MainViewModel : ObservableObject
 
     public bool HasSelectedGroup => SelectedGroup is not null;
 
+    /// <summary>Собеседник приватного чата: несистемная группа ровно с двумя участниками.</summary>
+    public MemberItemViewModel? PrivatePartner
+    {
+        get
+        {
+            if (SelectedGroup is null || SelectedGroup.IsSystem || Members.Count != 2) return null;
+            return Members.FirstOrDefault(m => m.Id != _auth.UserId) ?? Members.FirstOrDefault();
+        }
+    }
+
+    public bool IsPrivateChat => PrivatePartner is not null;
+    public bool ShowGroupMembersPanel => HasSelectedGroup && !IsPrivateChat;
+    public bool ShowPrivateProfilePanel => IsPrivateChat;
+    public bool ShowNoChatPanel => !HasSelectedGroup;
+    public string RightPanelTitle => IsPrivateChat ? Loc["main.right_profile"] : Loc["main.right_members"];
+
     public bool HasMessages => Messages.Count > 0;
 
     public bool IsEmptyChat => SelectedGroup is not null && Messages.Count == 0 && !IsLoadingHistory;
@@ -201,6 +219,40 @@ public sealed partial class MainViewModel : ObservableObject
         {
             Members.Clear();
             OnPropertyChanged(nameof(HasMembers));
+        }
+        NotifyRightPanelChanged();
+    }
+
+    private void NotifyRightPanelChanged()
+    {
+        OnPropertyChanged(nameof(PrivatePartner));
+        OnPropertyChanged(nameof(IsPrivateChat));
+        OnPropertyChanged(nameof(ShowGroupMembersPanel));
+        OnPropertyChanged(nameof(ShowPrivateProfilePanel));
+        OnPropertyChanged(nameof(ShowNoChatPanel));
+        OnPropertyChanged(nameof(RightPanelTitle));
+    }
+
+    /// <summary>Загрузить фото-аватар участника для правой панели (с простым кэшем по версии).</summary>
+    private async Task LoadMemberAvatarAsync(MemberItemViewModel member)
+    {
+        if (!member.HasAvatarPhoto) return;
+        var version = member.AvatarUpdatedAt;
+        if (_memberAvatarCache.TryGetValue(member.Id, out var cached) && cached.UpdatedAt == version)
+        {
+            Post(() => member.SetAvatarImage(cached.Image));
+            return;
+        }
+        try
+        {
+            var bytes = await _api.GetUserAvatarAsync(member.Id).ConfigureAwait(false);
+            var image = AvatarImageService.ImageFromBytes(bytes);
+            _memberAvatarCache[member.Id] = (version, image);
+            Post(() => member.SetAvatarImage(image));
+        }
+        catch
+        {
+            // Без фото показываем эмодзи/заглушку.
         }
     }
 
@@ -243,6 +295,9 @@ public sealed partial class MainViewModel : ObservableObject
                     .ThenBy(u => u.DisplayName, StringComparer.CurrentCultureIgnoreCase);
                 foreach (var user in ordered) Members.Add(new MemberItemViewModel(user));
                 OnPropertyChanged(nameof(HasMembers));
+                NotifyRightPanelChanged();
+                foreach (var member in Members.Where(m => m.HasAvatarPhoto))
+                    _ = LoadMemberAvatarAsync(member);
             });
         }
         catch
@@ -321,6 +376,11 @@ public sealed partial class MainViewModel : ObservableObject
             Messages.Clear();
             HasMore = false;
         }
+
+        // Заголовок выбранного чата связан с SelectedGroup-объектом, а не с его свойствами:
+        // после обновления OnlineText уведомляем привязки заголовка.
+        OnPropertyChanged(nameof(SelectedGroupTitle));
+        OnPropertyChanged(nameof(SelectedGroupOnline));
     }
 
     // ---------- История и прочтение ----------
@@ -638,6 +698,7 @@ public sealed partial class MainViewModel : ObservableObject
             message.ApplyAuthorName(name);
         var member = Members.FirstOrDefault(m => m.Id == user.Id);
         member?.Apply(user);
+        if (member is not null && member.HasAvatarPhoto) _ = LoadMemberAvatarAsync(member);
         if (user.Id == _auth.UserId)
         {
             // Событие user_updated не содержит служебный флаг пароля: обновляем только имя,
@@ -647,6 +708,7 @@ public sealed partial class MainViewModel : ObservableObject
             UserDisplayName = name;
             AuthStore.Save(_auth);
         }
+        NotifyRightPanelChanged();
     }
 
     /// <summary>Пользователь удалён администратором — убрать его из участников и обновить списки.</summary>
@@ -662,6 +724,7 @@ public sealed partial class MainViewModel : ObservableObject
         }
         if (SelectedGroup is not null) _ = LoadMembersAsync(SelectedGroup.Id);
         _ = LoadGroupsAsync();
+        NotifyRightPanelChanged();
     }
 
     /// <summary>
@@ -718,6 +781,7 @@ public sealed partial class MainViewModel : ObservableObject
     {
         IsConnected = true;
         _ = LoadGroupsAsync();
+        if (SelectedGroup is not null) _ = LoadMembersAsync(SelectedGroup.Id);
         _ = RefreshPrimarySessionAsync();
         // Дослать отчёты клиентской очистки, не отправленные из-за отсутствия соединения.
         _ = LocalCleanupService.Instance.FlushPendingAsync();
@@ -1024,6 +1088,7 @@ public sealed partial class MainViewModel : ObservableObject
             foreach (var group in Groups) group.RefreshLocalization();
             foreach (var message in Messages) message.RefreshLocalization();
             foreach (var member in Members) member.RefreshLocalization();
+            NotifyRightPanelChanged();
         });
     }
 

@@ -16,6 +16,7 @@
             <ColumnDefinition x:Name="GroupsColumn" Width="270" MinWidth="180" MaxWidth="600" />
             <ColumnDefinition Width="Auto" />
             <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="260" />
         </Grid.ColumnDefinitions>
 
         <!-- Левая панель: пользователь, список чатов, выход -->
@@ -57,8 +58,13 @@
             </Grid>
 
             <Border DockPanel.Dock="Bottom" BorderBrush="#E5E7EB" BorderThickness="0,1,0,0" Padding="10">
-                <Button Content="{Binding [main.logout], Source={x:Static services:LocalizationService.Instance}}"
-                        Command="{Binding LogoutCommand}" HorizontalAlignment="Stretch" />
+                <Button Width="32" Height="28" Padding="0" HorizontalAlignment="Left"
+                        AutomationProperties.AutomationId="LogoutButton"
+                        AutomationProperties.Name="{Binding [main.logout], Source={x:Static services:LocalizationService.Instance}}"
+                        ToolTip="{Binding [main.logout], Source={x:Static services:LocalizationService.Instance}}"
+                        Command="{Binding LogoutCommand}">
+                    <TextBlock Text="&#xE7E8;" FontFamily="Segoe MDL2 Assets" FontSize="15" Foreground="#374151" />
+                </Button>
             </Border>
 
             <ListBox ItemsSource="{Binding Groups}" SelectedItem="{Binding SelectedGroup}"
@@ -114,42 +120,6 @@
                 <StackPanel>
                     <TextBlock Text="{Binding SelectedGroupTitle}" FontSize="16" FontWeight="SemiBold" />
                     <TextBlock Text="{Binding SelectedGroupOnline}" FontSize="11" Foreground="#6B7280" />
-                    <!-- Участники чата: точка присутствия + имя, тултип с подробным статусом -->
-                    <ItemsControl ItemsSource="{Binding Members}" Margin="0,6,0,0"
-                                  Visibility="{Binding HasMembers, Converter={StaticResource BoolToVis}}">
-                        <ItemsControl.ItemsPanel>
-                            <ItemsPanelTemplate>
-                                <WrapPanel Orientation="Horizontal" />
-                            </ItemsPanelTemplate>
-                        </ItemsControl.ItemsPanel>
-                        <ItemsControl.ItemTemplate>
-                            <DataTemplate DataType="{x:Type vm:MemberItemViewModel}">
-                                <Border Background="#F3F4F6" CornerRadius="10" Padding="7,2" Margin="0,0,5,4"
-                                        ToolTip="{Binding Tooltip}" Tag="{Binding}"
-                                        MouseRightButtonUp="OnMemberRightClick">
-                                    <StackPanel Orientation="Horizontal">
-                                        <Ellipse Width="8" Height="8" VerticalAlignment="Center"
-                                                 Visibility="{Binding ShowPresenceDot, Converter={StaticResource BoolToVis}}">
-                                            <Ellipse.Style>
-                                                <Style TargetType="Ellipse">
-                                                    <Setter Property="Fill" Value="#9CA3AF" />
-                                                    <Style.Triggers>
-                                                        <DataTrigger Binding="{Binding IsOnline}" Value="True">
-                                                            <Setter Property="Fill" Value="#22C55E" />
-                                                        </DataTrigger>
-                                                        <DataTrigger Binding="{Binding IsAway}" Value="True">
-                                                            <Setter Property="Fill" Value="#F59E0B" />
-                                                        </DataTrigger>
-                                                    </Style.Triggers>
-                                                </Style>
-                                            </Ellipse.Style>
-                                        </Ellipse>
-                                        <TextBlock Text="{Binding DisplayName}" FontSize="11" Margin="5,0,0,0" Foreground="#374151" />
-                                    </StackPanel>
-                                </Border>
-                            </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                    </ItemsControl>
                 </StackPanel>
             </Border>
 
@@ -341,10 +311,14 @@
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
-                <Button Grid.Column="0" Content="{Binding [attach.attach], Source={x:Static services:LocalizationService.Instance}}"
+                <Button Grid.Column="0" Width="34" Height="34" Padding="0"
+                        AutomationProperties.AutomationId="AttachButton"
+                        AutomationProperties.Name="{Binding [attach.attach], Source={x:Static services:LocalizationService.Instance}}"
                         Command="{Binding AttachFilesCommand}" IsEnabled="{Binding HasSelectedGroup}"
-                        Margin="0,0,6,0" Padding="8,4" FontSize="12"
-                        ToolTip="{Binding [attach.attach], Source={x:Static services:LocalizationService.Instance}}" />
+                        Margin="0,0,6,0"
+                        ToolTip="{Binding [attach.attach], Source={x:Static services:LocalizationService.Instance}}">
+                    <TextBlock Text="&#xE723;" FontFamily="Segoe MDL2 Assets" FontSize="16" Foreground="#374151" />
+                </Button>
                 <Button Grid.Column="1" x:Name="EmojiButton" Content="😊" FontFamily="Segoe UI Emoji" FontSize="16"
                         IsEnabled="{Binding HasSelectedGroup}" Margin="0,0,6,0" Padding="6,2" MinWidth="34"
                         ToolTip="{Binding [emoji.picker], Source={x:Static services:LocalizationService.Instance}}"
@@ -354,8 +328,13 @@
                          KeyDown="OnDraftKeyDown" PreviewKeyDown="OnDraftPreviewKeyDown"
                          MinHeight="34" VerticalContentAlignment="Center" FontSize="13"
                          ToolTip="{Binding [main.message_placeholder], Source={x:Static services:LocalizationService.Instance}}" />
-                <Button Grid.Column="3" Content="{Binding [main.send], Source={x:Static services:LocalizationService.Instance}}"
-                        Command="{Binding SendCommand}" IsEnabled="{Binding HasSelectedGroup}" Margin="8,0,0,0" />
+                <Button Grid.Column="3" Width="40" Height="34" Padding="0"
+                        AutomationProperties.AutomationId="SendButton"
+                        AutomationProperties.Name="{Binding [main.send], Source={x:Static services:LocalizationService.Instance}}"
+                        Command="{Binding SendCommand}" IsEnabled="{Binding HasSelectedGroup}" Margin="8,0,0,0"
+                        ToolTip="{Binding [main.send], Source={x:Static services:LocalizationService.Instance}}">
+                    <TextBlock Text="&#xE724;" FontFamily="Segoe MDL2 Assets" FontSize="16" Foreground="#374151" />
+                </Button>
             </Grid>
 
             <!-- Пикер эмодзи над полем ввода -->
@@ -382,5 +361,116 @@
                 </Border>
             </Popup>
         </Grid>
+
+        <!-- Правая панель: участники группы или профиль собеседника приватного чата -->
+        <Border Grid.Column="3" Background="#F9FAFB" BorderBrush="#E5E7EB" BorderThickness="1,0,0,0">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+                <TextBlock Grid.Row="0" Text="{Binding RightPanelTitle}" FontSize="14" FontWeight="SemiBold"
+                           Margin="14,14,14,8" />
+                <TextBlock Grid.Row="1" Text="{Binding [main.select_chat], Source={x:Static services:LocalizationService.Instance}}"
+                           FontSize="12" Foreground="#9CA3AF" HorizontalAlignment="Center" VerticalAlignment="Center"
+                           Visibility="{Binding ShowNoChatPanel, Converter={StaticResource BoolToVis}}" />
+
+                <!-- Список участников группы -->
+                <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto"
+                              Visibility="{Binding ShowGroupMembersPanel, Converter={StaticResource BoolToVis}}">
+                    <ItemsControl ItemsSource="{Binding Members}" Margin="10,0,10,10">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate DataType="{x:Type vm:MemberItemViewModel}">
+                                <Border Background="Transparent" CornerRadius="6" Padding="6,5" Margin="0,0,0,2"
+                                        ToolTip="{Binding Tooltip}" Tag="{Binding}"
+                                        MouseRightButtonUp="OnMemberRightClick">
+                                    <StackPanel Orientation="Horizontal">
+                                        <Grid Width="32" Height="32" Margin="0,0,8,0" VerticalAlignment="Center">
+                                            <Ellipse Width="32" Height="32" Fill="#EEF2FF"
+                                                     Visibility="{Binding ShowAvatarPlaceholder, Converter={StaticResource BoolToVis}}" />
+                                            <TextBlock Text="{Binding AvatarFallbackLetter}" FontSize="14" FontWeight="SemiBold"
+                                                       Foreground="#4F46E5" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                       Visibility="{Binding ShowAvatarPlaceholder, Converter={StaticResource BoolToVis}}" />
+                                            <Ellipse Width="32" Height="32"
+                                                     Visibility="{Binding ShowAvatarPhoto, Converter={StaticResource BoolToVis}}">
+                                                <Ellipse.Fill>
+                                                    <ImageBrush ImageSource="{Binding AvatarImage}" Stretch="UniformToFill" />
+                                                </Ellipse.Fill>
+                                            </Ellipse>
+                                            <TextBlock Text="{Binding AvatarEmoji}" FontSize="20" FontFamily="Segoe UI Emoji"
+                                                       HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                       Visibility="{Binding ShowAvatarEmoji, Converter={StaticResource BoolToVis}}" />
+                                        </Grid>
+                                        <StackPanel VerticalAlignment="Center">
+                                            <StackPanel Orientation="Horizontal">
+                                                <Ellipse Width="8" Height="8" VerticalAlignment="Center"
+                                                         Visibility="{Binding ShowPresenceDot, Converter={StaticResource BoolToVis}}">
+                                                    <Ellipse.Style>
+                                                        <Style TargetType="Ellipse">
+                                                            <Setter Property="Fill" Value="#9CA3AF" />
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding IsOnline}" Value="True">
+                                                                    <Setter Property="Fill" Value="#22C55E" />
+                                                                </DataTrigger>
+                                                                <DataTrigger Binding="{Binding IsAway}" Value="True">
+                                                                    <Setter Property="Fill" Value="#F59E0B" />
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </Ellipse.Style>
+                                                </Ellipse>
+                                                <TextBlock Text="{Binding DisplayName}" FontSize="12" Foreground="#1F2937"
+                                                           Margin="5,0,0,0" TextTrimming="CharacterEllipsis" MaxWidth="160" />
+                                            </StackPanel>
+                                            <TextBlock Text="{Binding PresenceText}" FontSize="10" Foreground="#6B7280" Margin="0,2,0,0" />
+                                        </StackPanel>
+                                    </StackPanel>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </ScrollViewer>
+
+                <!-- Профиль собеседника приватного чата -->
+                <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto"
+                              Visibility="{Binding ShowPrivateProfilePanel, Converter={StaticResource BoolToVis}}">
+                    <StackPanel Margin="16,8,16,16" DataContext="{Binding PrivatePartner}">
+                        <Grid Width="80" Height="80" HorizontalAlignment="Center" Margin="0,4,0,10">
+                            <Ellipse Width="80" Height="80" Fill="#EEF2FF"
+                                     Visibility="{Binding ShowAvatarPlaceholder, Converter={StaticResource BoolToVis}}" />
+                            <TextBlock Text="{Binding AvatarFallbackLetter}" FontSize="32" FontWeight="SemiBold"
+                                       Foreground="#4F46E5" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                       Visibility="{Binding ShowAvatarPlaceholder, Converter={StaticResource BoolToVis}}" />
+                            <Ellipse Width="80" Height="80"
+                                     Visibility="{Binding ShowAvatarPhoto, Converter={StaticResource BoolToVis}}">
+                                <Ellipse.Fill>
+                                    <ImageBrush ImageSource="{Binding AvatarImage}" Stretch="UniformToFill" />
+                                </Ellipse.Fill>
+                            </Ellipse>
+                            <TextBlock Text="{Binding AvatarEmoji}" FontSize="46" FontFamily="Segoe UI Emoji"
+                                       HorizontalAlignment="Center" VerticalAlignment="Center"
+                                       Visibility="{Binding ShowAvatarEmoji, Converter={StaticResource BoolToVis}}" />
+                        </Grid>
+                        <TextBlock Text="{Binding DisplayName}" FontSize="17" FontWeight="SemiBold"
+                                   TextAlignment="Center" TextWrapping="Wrap" />
+                        <TextBlock Text="{Binding Username}" FontSize="12" Foreground="#6B7280"
+                                   TextAlignment="Center" Margin="0,3,0,0" />
+                        <TextBlock Text="{Binding RoleText}" FontSize="12" Foreground="#4B5563"
+                                   TextAlignment="Center" Margin="0,8,0,0" />
+                        <TextBlock Text="{Binding PresenceText}" FontSize="12" Foreground="#4B5563"
+                                   TextAlignment="Center" Margin="0,2,0,0" />
+                        <TextBlock Text="{Binding MobilePhoneLine}" FontSize="12" Foreground="#374151"
+                                   TextAlignment="Center" TextWrapping="Wrap" Margin="0,10,0,0"
+                                   Visibility="{Binding HasMobilePhone, Converter={StaticResource BoolToVis}}" />
+                        <TextBlock Text="{Binding WorkPhoneLine}" FontSize="12" Foreground="#374151"
+                                   TextAlignment="Center" TextWrapping="Wrap" Margin="0,3,0,0"
+                                   Visibility="{Binding HasWorkPhone, Converter={StaticResource BoolToVis}}" />
+                        <Button Content="{Binding [profile.view_user], Source={x:Static services:LocalizationService.Instance}}"
+                                Click="OnOpenPrivatePartnerProfileClick" Margin="0,14,0,0"
+                                Padding="12,5" HorizontalAlignment="Center" />
+                    </StackPanel>
+                </ScrollViewer>
+            </Grid>
+        </Border>
     </Grid>
 </Window>

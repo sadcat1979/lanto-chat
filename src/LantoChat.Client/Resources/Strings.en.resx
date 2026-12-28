@@ -179,6 +179,12 @@
   <data name="main.chats_count" xml:space="preserve">
     <value>Chats: {0}</value>
   </data>
+  <data name="main.right_members" xml:space="preserve">
+    <value>Members</value>
+  </data>
+  <data name="main.right_profile" xml:space="preserve">
+    <value>Profile</value>
+  </data>
   <data name="main.groups_resize" xml:space="preserve">
     <value>Drag to resize the groups pane</value>
   </data>
