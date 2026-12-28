@@ -9,6 +9,16 @@ public sealed class UserDto
     public string Role { get; set; } = "user";
     /// <summary>Пароль пользователя совпадает с паролем администратора по умолчанию.</summary>
     public bool IsDefaultPassword { get; set; }
+    /// <summary>Необязательный мобильный телефон.</summary>
+    public string? MobilePhone { get; set; }
+    /// <summary>Необязательный рабочий телефон.</summary>
+    public string? WorkPhone { get; set; }
+    /// <summary>Крупный эмодзи-аватар (если фото не выбрано).</summary>
+    public string? AvatarEmoji { get; set; }
+    /// <summary>У пользователя есть фото-аватар.</summary>
+    public bool HasAvatarPhoto { get; set; }
+    /// <summary>Версия/время обновления фото-аватара.</summary>
+    public string? AvatarUpdatedAt { get; set; }
     /// <summary>Агрегированный статус присутствия: online / away / offline.</summary>
     public string? Presence { get; set; }
     public string? LastSeenAt { get; set; }

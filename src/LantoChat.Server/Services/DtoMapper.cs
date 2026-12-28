@@ -15,6 +15,11 @@ public static class DtoMapper
         DisplayName = row.DisplayName,
         Role = row.Role,
         IsDefaultPassword = isDefaultPassword,
+        MobilePhone = row.MobilePhone,
+        WorkPhone = row.WorkPhone,
+        AvatarEmoji = row.AvatarEmoji,
+        HasAvatarPhoto = !string.IsNullOrEmpty(row.AvatarUpdatedAt),
+        AvatarUpdatedAt = row.AvatarUpdatedAt,
         Presence = presence,
         LastSeenAt = row.LastSeenAt,
         ActiveSessions = activeSessions

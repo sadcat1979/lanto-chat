@@ -164,6 +164,31 @@ try
 catch (ApiException ex) { oldUsernameRejected = ex.ErrorKey == ErrorKeys.UserNotFound; }
 Check("1b. login with old self-renamed username reports user not found", oldUsernameRejected);
 
+// 1c. Необязательные телефоны и аватар (эмодзи / фото)
+var withContacts = await apiU.UpdateMyProfileAsync(new UpdateProfileRequest
+{
+    Username = regU.User.Username,
+    DisplayName = regU.User.DisplayName,
+    MobilePhone = "+7 999 000-00-01",
+    WorkPhone = "+7 495 000-00-02"
+});
+Check("1c. optional mobile/work phones saved",
+    withContacts.MobilePhone == "+7 999 000-00-01" && withContacts.WorkPhone == "+7 495 000-00-02");
+var profileWithPhones = await apiU.GetMyProfileAsync();
+Check("1c. phones returned in profile",
+    profileWithPhones.User.MobilePhone == withContacts.MobilePhone && profileWithPhones.User.WorkPhone == withContacts.WorkPhone);
+
+var emojiAvatar = await apiU.SetAvatarEmojiAsync("😎");
+Check("1c. emoji avatar set", emojiAvatar.AvatarEmoji == "😎" && !emojiAvatar.HasAvatarPhoto);
+var onePixelPng = Convert.FromBase64String(
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=");
+var photoAvatar = await apiU.SetAvatarPhotoAsync(Convert.ToBase64String(onePixelPng), "image/png");
+Check("1c. photo avatar set and replaces emoji", photoAvatar.HasAvatarPhoto && string.IsNullOrEmpty(photoAvatar.AvatarEmoji));
+var downloadedAvatar = await apiA.GetUserAvatarAsync(regU.User.Id);
+Check("1c. avatar photo downloadable", downloadedAvatar.SequenceEqual(onePixelPng));
+var clearedAvatar = await apiU.DeleteAvatarAsync();
+Check("1c. avatar cleared", !clearedAvatar.HasAvatarPhoto && string.IsNullOrEmpty(clearedAvatar.AvatarEmoji));
+
 // 2. REST: me, users, groups, history
 var me = await apiA.GetMeAsync();
 Check("2. GET me", me.Username == regA.User.Username);
@@ -183,6 +208,10 @@ var connectedA = false;
 var connectedU = false;
 var messageNewForU = new TaskCompletionSource<MessageDto>(TaskCreationOptions.RunContinuationsAsynchronously);
 var messageEditedForU = new TaskCompletionSource<(long MessageId, long GroupId, string? Text, string? EditedAt)>(TaskCreationOptions.RunContinuationsAsynchronously);
+var userConnectedForA = new TaskCompletionSource<MessageDto>(TaskCreationOptions.RunContinuationsAsynchronously);
+var userDisconnectedForA = new TaskCompletionSource<MessageDto>(TaskCreationOptions.RunContinuationsAsynchronously);
+var generalMembershipForA = new TaskCompletionSource<(long GroupId, string? Action, long? UserId)>(TaskCreationOptions.RunContinuationsAsynchronously);
+var userDeletedForA = new TaskCompletionSource<long>(TaskCreationOptions.RunContinuationsAsynchronously);
 var statusChangedForA = new TaskCompletionSource<(long MessageId, string? Status)>(TaskCreationOptions.RunContinuationsAsynchronously);
 var errorForA = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
 
@@ -207,6 +236,26 @@ wsU.MessageReceived += (type, root) =>
 };
 wsA.MessageReceived += (type, root) =>
 {
+    if (type == WsMessageTypes.MessageNew)
+    {
+        var dto = root.GetProperty("message").Deserialize<MessageDto>(JsonDefaults.Options);
+        if (dto?.Kind == "system" && dto.UserId == regU.User.Id)
+        {
+            if (dto.SystemEvent == SystemEvents.UserConnected) userConnectedForA.TrySetResult(dto);
+            if (dto.SystemEvent == SystemEvents.UserDisconnected) userDisconnectedForA.TrySetResult(dto);
+        }
+    }
+    if (type == WsMessageTypes.GroupMembershipChanged)
+    {
+        generalMembershipForA.TrySetResult((
+            root.GetProperty("groupId").GetInt64(),
+            root.TryGetProperty("action", out var actionEl) ? actionEl.GetString() : null,
+            root.TryGetProperty("userId", out var uidEl) && uidEl.ValueKind == JsonValueKind.Number ? uidEl.GetInt64() : null));
+    }
+    if (type == WsMessageTypes.UserDeleted && root.TryGetProperty("userId", out var deletedEl))
+    {
+        userDeletedForA.TrySetResult(deletedEl.GetInt64());
+    }
     if (type == WsMessageTypes.MessageStatusChanged)
     {
         statusChangedForA.TrySetResult((root.GetProperty("messageId").GetInt64(), root.GetProperty("status").GetString()));
@@ -222,6 +271,12 @@ await wsU.StartAsync(apiU.WebSocketUrl, apiU.Token!);
 Check("3. ws admin connected", await WaitUntilAsync(() => connectedA), apiA.WebSocketUrl);
 Check("3. ws user connected", await WaitUntilAsync(() => connectedU));
 Check("3. welcome sessionId received", await WaitUntilAsync(() => !string.IsNullOrEmpty(wsA.SessionId) && !string.IsNullOrEmpty(wsU.SessionId)));
+var connectedNotice = await Task.WhenAny(userConnectedForA.Task, Task.Delay(5000)) == userConnectedForA.Task
+    ? userConnectedForA.Task.Result
+    : null;
+Check("3. general chat notified user connected",
+    connectedNotice is not null && connectedNotice.Kind == "system"
+    && connectedNotice.SystemEvent == SystemEvents.UserConnected && connectedNotice.UserId == regU.User.Id);
 
 // 4. Отправка текста от admin: user1 получает message_new с clientMessageId
 var clientId = Guid.NewGuid().ToString("N");
@@ -364,6 +419,8 @@ var resetUser = await apiA.UpdateAdminUserAsync(regU.User.Id, new AdminUpdateUse
 Check("14. admin resets user password", resetUser.Id == regU.User.Id);
 Check("14. active user session terminated",
     await Task.WhenAny(userTerminated.Task, Task.Delay(5000)) == userTerminated.Task);
+Check("14. general chat notified user disconnected/offline",
+    await Task.WhenAny(userDisconnectedForA.Task, Task.Delay(5000)) == userDisconnectedForA.Task);
 
 var oldTokenRejected = false;
 apiU.Token = oldUserToken;
@@ -400,6 +457,56 @@ Check("16. retention 0 means unlimited", cleanupZero.RetentionDays == 0 && clean
     $"days={cleanupZero.RetentionDays} next={cleanupZero.NextRunAt}");
 var cleanupRestored = await apiA.UpdateServerCleanupRetentionAsync(90);
 Check("16. retention restored", cleanupRestored.RetentionDays == 90);
+
+// 17. Системные оповещения в общем чате включены по умолчанию и переключаются администратором
+Check("17. general chat presence notifications enabled by default",
+    (await apiA.GetGeneralNotificationsAsync()).Enabled);
+var notificationsOff = await apiA.SetGeneralNotificationsAsync(false);
+Check("17. general chat presence notifications can be disabled", !notificationsOff.Enabled);
+var notificationsOn = await apiA.SetGeneralNotificationsAsync(true);
+Check("17. general chat presence notifications can be enabled", notificationsOn.Enabled);
+
+// 18. Создание пользователя уведомляет клиентов о вступлении в «Общую»; удаление — только не первого админа
+var extraName = $"extra{suffix}";
+var extra = await apiA.CreateAdminUserAsync(new AdminCreateUserRequest
+{
+    Username = extraName, DisplayName = "Extra User", Password = "secret123", Role = "user"
+});
+var generalMembers = await apiA.GetGroupMembersAsync(general.Id);
+Check("18. new user automatically added to general", generalMembers.Any(u => u.Id == extra.Id));
+var membershipEvent = await Task.WhenAny(generalMembershipForA.Task, Task.Delay(5000)) == generalMembershipForA.Task
+    ? generalMembershipForA.Task.Result
+    : default;
+Check("18. clients notified about new general member",
+    membershipEvent.GroupId == general.Id && membershipEvent.Action == "member_added" && membershipEvent.UserId == extra.Id);
+
+var firstAdminProtected = false;
+try { await apiA.DeleteAdminUserAsync(regA.User.Id); }
+catch (ApiException ex) { firstAdminProtected = ex.ErrorKey == ErrorKeys.CannotDeleteFirstAdmin && ex.StatusCode == 403; }
+Check("18. first administrator cannot be deleted", firstAdminProtected);
+
+await apiA.DeleteAdminUserAsync(extra.Id);
+var deletedUserEvent = await Task.WhenAny(userDeletedForA.Task, Task.Delay(5000)) == userDeletedForA.Task
+    ? userDeletedForA.Task.Result
+    : -1;
+Check("18. user_deleted event delivered", deletedUserEvent == extra.Id);
+Check("18. deleted user removed from users list",
+    (await apiA.GetUsersAsync()).All(u => u.Id != extra.Id));
+Check("18. deleted user removed from general",
+    (await apiA.GetGroupMembersAsync(general.Id)).All(u => u.Id != extra.Id));
+
+var extraAdmin = await apiA.CreateAdminUserAsync(new AdminCreateUserRequest
+{
+    Username = $"extraadmin{suffix}", DisplayName = "Extra Admin", Password = "secret123", Role = "admin"
+});
+var extraAdminDeleted = false;
+try
+{
+    await apiA.DeleteAdminUserAsync(extraAdmin.Id);
+    extraAdminDeleted = (await apiA.GetUsersAsync()).All(u => u.Id != extraAdmin.Id);
+}
+catch (ApiException) { extraAdminDeleted = false; }
+Check("18. another administrator can be deleted", extraAdminDeleted);
 
 await wsA.StopAsync();
 await wsU.StopAsync();

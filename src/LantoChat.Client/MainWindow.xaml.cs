@@ -2,6 +2,7 @@ using System.Collections.Specialized;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
@@ -22,7 +23,20 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        var width = SettingsService.Instance.Current.GroupsPaneWidth;
+        if (width >= 180 && width <= 600)
+            GroupsColumn.Width = new GridLength(width, GridUnitType.Pixel);
         DataContextChanged += OnDataContextChanged;
+    }
+
+    /// <summary>Запомнить новую ширину панели групп в settings.json.</summary>
+    private void OnGroupsSplitterDragCompleted(object sender, DragCompletedEventArgs e)
+    {
+        var width = Math.Clamp(GroupsColumn.ActualWidth, 180, 600);
+        var settings = SettingsService.Instance.Current;
+        if (Math.Abs(settings.GroupsPaneWidth - width) < 0.5) return;
+        settings.GroupsPaneWidth = width;
+        _ = SettingsService.Instance.SaveAsync(settings);
     }
 
     private void OnDataContextChanged(object sender, DependencyPropertyChangedEventArgs e)

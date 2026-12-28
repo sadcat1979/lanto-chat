@@ -57,6 +57,30 @@ public sealed class Database
             cmd.CommandText = schema;
             await cmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
         }
+
+        // Мягкая миграция существующих баз: колонки, добавленные после первых версий.
+        await EnsureColumnAsync(conn, "users", "mobile_phone", "TEXT", ct).ConfigureAwait(false);
+        await EnsureColumnAsync(conn, "users", "work_phone", "TEXT", ct).ConfigureAwait(false);
+        await EnsureColumnAsync(conn, "users", "avatar_emoji", "TEXT", ct).ConfigureAwait(false);
+        await EnsureColumnAsync(conn, "users", "avatar_updated_at", "TEXT", ct).ConfigureAwait(false);
+    }
+
+    /// <summary>Добавить колонку в существующую таблицу, если её ещё нет (identifiers — только константы кода).</summary>
+    private static async Task EnsureColumnAsync(SqliteConnection conn, string table, string column, string definition, CancellationToken ct)
+    {
+        await using (var check = conn.CreateCommand())
+        {
+            check.CommandText = $"PRAGMA table_info({table});";
+            await using var reader = await check.ExecuteReaderAsync(ct).ConfigureAwait(false);
+            while (await reader.ReadAsync(ct).ConfigureAwait(false))
+            {
+                if (string.Equals(reader.GetString(1), column, StringComparison.OrdinalIgnoreCase)) return;
+            }
+        }
+
+        await using var alter = conn.CreateCommand();
+        alter.CommandText = $"ALTER TABLE {table} ADD COLUMN {column} {definition};";
+        await alter.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
     }
 
     /// <summary>Прочитать текст schema.sql из ресурсов сборки.</summary>

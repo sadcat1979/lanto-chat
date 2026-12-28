@@ -179,6 +179,9 @@
   <data name="main.chats_count" xml:space="preserve">
     <value>Чатов: {0}</value>
   </data>
+  <data name="main.groups_resize" xml:space="preserve">
+    <value>Потяните, чтобы изменить ширину панели групп</value>
+  </data>
 
   <!-- Системные события чатов -->
   <data name="system.group_created" xml:space="preserve">
@@ -195,6 +198,12 @@
   </data>
   <data name="system.member_removed" xml:space="preserve">
     <value>{0} исключён(а) из чата</value>
+  </data>
+  <data name="system.user_connected" xml:space="preserve">
+    <value>{0} подключился</value>
+  </data>
+  <data name="system.user_disconnected" xml:space="preserve">
+    <value>{0} отключился (не в сети)</value>
   </data>
   <data name="system.unknown" xml:space="preserve">
     <value>Системное событие</value>
@@ -271,6 +280,9 @@
   </data>
   <data name="error.user.password_too_short" xml:space="preserve">
     <value>Пароль должен быть не короче 6 символов</value>
+  </data>
+  <data name="error.user.cannot_delete_first_admin" xml:space="preserve">
+    <value>Нельзя удалить первого пользователя-администратора</value>
   </data>
   <data name="error.group.not_found" xml:space="preserve">
     <value>Чат не найден</value>
@@ -536,6 +548,36 @@
   <data name="profile.terminate.error" xml:space="preserve">
     <value>Не удалось завершить сессию</value>
   </data>
+  <data name="profile.phone.mobile" xml:space="preserve">
+    <value>Мобильный</value>
+  </data>
+  <data name="profile.phone.work" xml:space="preserve">
+    <value>Рабочий</value>
+  </data>
+  <data name="profile.phone.mobile_value" xml:space="preserve">
+    <value>Мобильный: {0}</value>
+  </data>
+  <data name="profile.phone.work_value" xml:space="preserve">
+    <value>Рабочий: {0}</value>
+  </data>
+  <data name="profile.avatar.photo" xml:space="preserve">
+    <value>Фото</value>
+  </data>
+  <data name="profile.avatar.emoji" xml:space="preserve">
+    <value>Эмодзи</value>
+  </data>
+  <data name="profile.avatar.remove" xml:space="preserve">
+    <value>Убрать</value>
+  </data>
+  <data name="profile.avatar.saved" xml:space="preserve">
+    <value>Аватар обновлён</value>
+  </data>
+  <data name="profile.avatar.removed" xml:space="preserve">
+    <value>Аватар удалён</value>
+  </data>
+  <data name="profile.avatar.error" xml:space="preserve">
+    <value>Не удалось обновить аватар</value>
+  </data>
   <data name="profile.edit.title" xml:space="preserve">
     <value>Изменить свои данные</value>
   </data>
@@ -739,6 +781,24 @@
   </data>
   <data name="admin.users.password_hint" xml:space="preserve">
     <value>Пусто — не менять пароль. Смена пароля завершит все сессии пользователя.</value>
+  </data>
+  <data name="admin.users.delete" xml:space="preserve">
+    <value>Удалить пользователя</value>
+  </data>
+  <data name="admin.users.delete_confirm" xml:space="preserve">
+    <value>Удалить пользователя {0}? Его сообщения останутся в истории без автора.</value>
+  </data>
+  <data name="admin.users.deleted" xml:space="preserve">
+    <value>Пользователь {0} удалён</value>
+  </data>
+  <data name="admin.users.general_notifications" xml:space="preserve">
+    <value>Системные оповещения в общем чате (подключился / отключился)</value>
+  </data>
+  <data name="admin.users.general_notifications_on" xml:space="preserve">
+    <value>Системные оповещения в общем чате включены</value>
+  </data>
+  <data name="admin.users.general_notifications_off" xml:space="preserve">
+    <value>Системные оповещения в общем чате отключены</value>
   </data>
   <data name="admin.users.is_admin" xml:space="preserve">
     <value>Администратор</value>

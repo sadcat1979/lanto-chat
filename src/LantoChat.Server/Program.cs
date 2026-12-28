@@ -124,6 +124,7 @@ try
     builder.Services.AddSingleton<CleanupRepository>();
     builder.Services.AddSingleton<ClientCleanupRepository>();
     builder.Services.AddSingleton<ServerSettingsRepository>();
+    builder.Services.AddSingleton<GeneralNotificationSettings>();
     builder.Services.AddSingleton<PasswordHasher>();
     builder.Services.AddSingleton<TokenService>();
     builder.Services.AddSingleton<AuthService>();

@@ -22,6 +22,9 @@ public sealed class SessionService
     private readonly SessionsSection _sessionsConfig;
     private readonly PresenceSection _presenceConfig;
     private readonly ILogger<SessionService> _logger;
+    private readonly MessageService _messages;
+    private readonly GroupRepository _groups;
+    private readonly GeneralNotificationSettings _generalNotifications;
 
     /// <summary>Последний известный presence каждого пользователя (для рассылки только изменений).</summary>
     private readonly ConcurrentDictionary<long, string> _presence = new();
@@ -32,6 +35,9 @@ public sealed class SessionService
         ConnectionManager connections,
         SessionsSection sessionsConfig,
         PresenceSection presenceConfig,
+        MessageService messages,
+        GroupRepository groups,
+        GeneralNotificationSettings generalNotifications,
         ILogger<SessionService> logger)
     {
         _sessions = sessions;
@@ -39,6 +45,9 @@ public sealed class SessionService
         _connections = connections;
         _sessionsConfig = sessionsConfig;
         _presenceConfig = presenceConfig;
+        _messages = messages;
+        _groups = groups;
+        _generalNotifications = generalNotifications;
         _logger = logger;
     }
 
@@ -329,7 +338,28 @@ public sealed class SessionService
             presence,
             lastSeenAt
         })).ConfigureAwait(false);
+
+        // Системные оповещения в общем чате только при смене присутствия:
+        // оффлайн → онлайн (подключился) и любой активный статус → оффлайн (отключился).
+        if (previous == "offline" && presence != "offline")
+            await NotifyGeneralPresenceAsync(userId, SystemEvents.UserConnected, ct).ConfigureAwait(false);
+        else if (previous != "offline" && presence == "offline")
+            await NotifyGeneralPresenceAsync(userId, SystemEvents.UserDisconnected, ct).ConfigureAwait(false);
+
         _logger.LogDebug("Присутствие пользователя {UserId}: {Previous} -> {Presence}", userId, previous, presence);
+    }
+
+    /// <summary>Создать системное сообщение в общем чате и разослать его участникам.</summary>
+    private async Task NotifyGeneralPresenceAsync(long userId, string systemEvent, CancellationToken ct)
+    {
+        if (!await _generalNotifications.IsEnabledAsync(ct).ConfigureAwait(false)) return;
+        var general = await _groups.GetBySystemKeyAsync(GroupService.GeneralSystemKey, ct).ConfigureAwait(false);
+        if (general is null) return;
+
+        var message = await _messages.CreateSystemMessageAsync(general.Id, userId, systemEvent, ct).ConfigureAwait(false);
+        if (message is null) return;
+        var payload = JsonDefaults.Serialize(new { type = WsMessageTypes.MessageNew, message });
+        await _connections.BroadcastToGroupAsync(general.Id, payload, ct).ConfigureAwait(false);
     }
 
     /// <summary>Преобразовать сессию в DTO (с логином и именем пользователя).</summary>

@@ -70,6 +70,10 @@ public sealed class AdminUserRowViewModel
 
     /// <summary>Статус присутствия (online / away / offline).</summary>
     public string Presence => User.Presence ?? "offline";
+
+    public bool IsOnline => Presence == "online";
+    public bool IsAway => Presence == "away";
+    public bool ShowPresenceDot => IsOnline || IsAway;
 }
 
 /// <summary>Строка таблицы сессий в админ-панели (пользователь, машина, время, статус).</summary>
@@ -198,7 +202,8 @@ public sealed partial class AdminViewModel : ObservableObject
         try
         {
             await Task.WhenAll(LoadGroupsAsync(), LoadUsersAsync(), LoadSessionsAsync(),
-                LoadServerStatusAsync(), LoadClientStatusAsync(), LoadReportsAsync(), LoadRegistrationAsync());
+                LoadServerStatusAsync(), LoadClientStatusAsync(), LoadReportsAsync(), LoadRegistrationAsync(),
+                LoadGeneralNotificationsAsync());
         }
         catch (ApiException ex)
         {
@@ -400,6 +405,12 @@ public sealed partial class AdminViewModel : ObservableObject
     [ObservableProperty]
     private bool _registrationEnabled = true;
 
+    /// <summary>Системные оповещения «подключился/отключился» в общем чате (по умолчанию включены).</summary>
+    [ObservableProperty]
+    private bool _generalNotificationsEnabled = true;
+
+    private bool _loadingGeneralNotifications;
+
     /// <summary>Идёт загрузка состояния переключателя — не применять изменение как пользовательское.</summary>
     private bool _loadingRegistration;
 
@@ -477,6 +488,45 @@ public sealed partial class AdminViewModel : ObservableObject
         }
     }
 
+    /// <summary>Загрузить состояние переключателя системных оповещений в общем чате.</summary>
+    public async Task LoadGeneralNotificationsAsync()
+    {
+        try
+        {
+            var status = await _api.GetGeneralNotificationsAsync();
+            _loadingGeneralNotifications = true;
+            GeneralNotificationsEnabled = status.Enabled;
+        }
+        catch (ApiException)
+        {
+            // Переключатель не критичен — оставляем прежнее значение.
+        }
+        finally
+        {
+            _loadingGeneralNotifications = false;
+        }
+    }
+
+    partial void OnGeneralNotificationsEnabledChanged(bool value)
+    {
+        if (_loadingGeneralNotifications) return;
+        _ = ApplyGeneralNotificationsAsync(value);
+    }
+
+    private async Task ApplyGeneralNotificationsAsync(bool enabled)
+    {
+        try
+        {
+            await _api.SetGeneralNotificationsAsync(enabled);
+            SetStatus(Loc[enabled ? "admin.users.general_notifications_on" : "admin.users.general_notifications_off"]);
+        }
+        catch (ApiException ex)
+        {
+            SetStatus(ex.LocalizedMessage);
+            await LoadGeneralNotificationsAsync();
+        }
+    }
+
     /// <summary>Создать пользователя по полям формы.</summary>
     [RelayCommand]
     private async Task CreateUserAsync()
@@ -540,6 +590,28 @@ public sealed partial class AdminViewModel : ObservableObject
             });
             await LoadUsersAsync();
             SetStatus(Loc.Format("admin.users.saved", updated.Username));
+        }
+        catch (ApiException ex)
+        {
+            SetStatus(ex.LocalizedMessage);
+        }
+    }
+
+    /// <summary>Удалить выбранного пользователя (вызывается после подтверждения в окне админ-панели).</summary>
+    public async Task DeleteSelectedUserAsync()
+    {
+        if (SelectedUserRow is null)
+        {
+            SetStatus(Loc["admin.users.select_row"]);
+            return;
+        }
+        var target = SelectedUserRow;
+        try
+        {
+            await _api.DeleteAdminUserAsync(target.Id);
+            await LoadUsersAsync();
+            await LoadMembersAsync();
+            SetStatus(Loc.Format("admin.users.deleted", target.Username));
         }
         catch (ApiException ex)
         {

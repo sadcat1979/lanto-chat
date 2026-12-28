@@ -88,10 +88,12 @@ public sealed class UsersController : ControllerBase
 
         var displayName = string.IsNullOrWhiteSpace(request.DisplayName) ? username : request.DisplayName.Trim();
         if (displayName.Length > 64) displayName = displayName[..64];
+        var mobilePhone = NormalizePhone(request.MobilePhone);
+        var workPhone = NormalizePhone(request.WorkPhone);
 
         try
         {
-            await _users.UpdateAsync(userId, username, displayName, null, null, ct);
+            await _users.UpdateProfileAsync(userId, username, displayName, mobilePhone, workPhone, ct);
         }
         catch (SqliteException ex) when (ex.SqliteErrorCode == 19)
         {
@@ -103,7 +105,7 @@ public sealed class UsersController : ControllerBase
         var presence = await _sessions.GetPresenceAsync(user.Id, ct);
         var activeSessions = await _sessions.GetActiveSessionCountAsync(user.Id, ct);
 
-        // Остальным сессиям сообщаем новое имя (без служебного флага пароля).
+        // Остальным сессиям сообщаем обновлённый профиль (без служебного флага пароля).
         await _connections.BroadcastAsync(JsonDefaults.Serialize(new
         {
             type = WsMessageTypes.UserUpdated,
@@ -111,6 +113,55 @@ public sealed class UsersController : ControllerBase
         }));
 
         return Ok(DtoMapper.ToDto(user, presence, activeSessions, _auth.IsDefaultPassword(user)));
+    }
+
+    /// <summary>Выбрать крупный эмодзи-аватар (фото-аватар при этом удаляется).</summary>
+    [HttpPut("me/avatar/emoji")]
+    public async Task<IActionResult> SetAvatarEmoji([FromBody] AvatarEmojiRequest request, CancellationToken ct)
+    {
+        var emoji = (request.Emoji ?? "").Trim();
+        if (emoji.Length == 0 || emoji.Length > 32) return ApiResults.BadRequest(ErrorKeys.ValidationFailed);
+
+        var userId = User.GetUserId();
+        await _users.SetAvatarEmojiAsync(userId, emoji, ct);
+        return await OwnAvatarResultAsync(userId, ct);
+    }
+
+    /// <summary>Загрузить фото-аватар (уменьшенное клиентом изображение в base64).</summary>
+    [HttpPut("me/avatar/photo")]
+    public async Task<IActionResult> SetAvatarPhoto([FromBody] AvatarPhotoRequest request, CancellationToken ct)
+    {
+        byte[] bytes;
+        try { bytes = Convert.FromBase64String(request.DataBase64 ?? ""); }
+        catch (FormatException) { return ApiResults.BadRequest(ErrorKeys.ValidationFailed); }
+        if (bytes.Length == 0 || bytes.Length > 2 * 1024 * 1024)
+            return ApiResults.BadRequest(ErrorKeys.ValidationFailed);
+
+        var contentType = (request.ContentType ?? "").Trim().ToLowerInvariant();
+        if (contentType is not ("image/png" or "image/jpeg" or "image/webp"))
+            return ApiResults.BadRequest(ErrorKeys.ValidationFailed);
+
+        var userId = User.GetUserId();
+        await _users.SetAvatarPhotoAsync(userId, contentType, bytes, TimeUtil.NowIso(), ct);
+        return await OwnAvatarResultAsync(userId, ct);
+    }
+
+    /// <summary>Удалить аватар пользователя (и фото, и эмодзи).</summary>
+    [HttpDelete("me/avatar")]
+    public async Task<IActionResult> DeleteAvatar(CancellationToken ct)
+    {
+        var userId = User.GetUserId();
+        await _users.DeleteAvatarAsync(userId, ct);
+        return await OwnAvatarResultAsync(userId, ct);
+    }
+
+    /// <summary>Фото-аватар пользователя (доступен любому авторизованному клиенту).</summary>
+    [HttpGet("{id:long}/avatar")]
+    public async Task<IActionResult> GetAvatar(long id, CancellationToken ct)
+    {
+        var avatar = await _users.GetAvatarAsync(id, ct);
+        if (avatar is null) return ApiResults.NotFound(ErrorKeys.AttachmentNotFound);
+        return File(avatar.Data, avatar.ContentType);
     }
 
     /// <summary>
@@ -178,5 +229,26 @@ public sealed class UsersController : ControllerBase
             profile.Sessions = await _sessions.GetSessionsAsync(user.Id, includeInactive: false, ct);
 
         return profile;
+    }
+
+    private async Task<IActionResult> OwnAvatarResultAsync(long userId, CancellationToken ct)
+    {
+        var user = await _users.GetByIdAsync(userId, ct);
+        if (user is null) return ApiResults.Unauthorized(ErrorKeys.Unauthorized);
+        var presence = await _sessions.GetPresenceAsync(user.Id, ct);
+        var activeSessions = await _sessions.GetActiveSessionCountAsync(user.Id, ct);
+        await _connections.BroadcastAsync(JsonDefaults.Serialize(new
+        {
+            type = WsMessageTypes.UserUpdated,
+            user = DtoMapper.ToDto(user, presence, activeSessions)
+        }));
+        return Ok(DtoMapper.ToDto(user, presence, activeSessions, _auth.IsDefaultPassword(user)));
+    }
+
+    private static string? NormalizePhone(string? raw)
+    {
+        var value = (raw ?? "").Trim();
+        if (value.Length == 0) return null;
+        return value.Length > 64 ? value[..64] : value;
     }
 }

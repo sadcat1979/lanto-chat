@@ -81,6 +81,9 @@ public sealed class ChatWebSocketHandler
         };
 
         // Создаём серверную сессию; при превышении max_sessions_per_user подключение отклоняется.
+        // Регистрируем соединение заранее, чтобы оно не пропустило broadcast'ы, которые
+        // ConnectAsync отправляет сразу (session_connected, presence_changed, системное сообщение о входе).
+        _connections.Add(connection);
         var session = await _sessions.ConnectAsync(connection, user, context.RequestAborted).ConfigureAwait(false);
         if (session is null)
         {
@@ -93,11 +96,10 @@ public sealed class ChatWebSocketHandler
             {
                 // Сокет мог закрыться сам.
             }
-            connection.Dispose();
+            _connections.Remove(connection);
             return;
         }
 
-        _connections.Add(connection);
         _logger.LogInformation("WS подключён: пользователь {Username} (id={UserId}), сессия {SessionId}", user.Username, user.Id, session.Id);
 
         try

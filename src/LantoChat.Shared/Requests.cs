@@ -29,6 +29,21 @@ public sealed class UpdateProfileRequest
 {
     public string Username { get; set; } = "";
     public string DisplayName { get; set; } = "";
+    public string? MobilePhone { get; set; }
+    public string? WorkPhone { get; set; }
+}
+
+/// <summary>Выбор крупного эмодзи-аватара.</summary>
+public sealed class AvatarEmojiRequest
+{
+    public string Emoji { get; set; } = "";
+}
+
+/// <summary>Загрузка фото-аватара: клиент присылает уменьшенное изображение в base64.</summary>
+public sealed class AvatarPhotoRequest
+{
+    public string DataBase64 { get; set; } = "";
+    public string ContentType { get; set; } = "image/png";
 }
 
 /// <summary>Ответ на успешную регистрацию/вход: токен и данные пользователя.</summary>
@@ -64,6 +79,18 @@ public sealed class RegistrationStatusResponse
 
 /// <summary>Переключатель самостоятельной регистрации в админ-панели.</summary>
 public sealed class RegistrationSettingRequest
+{
+    public bool Enabled { get; set; }
+}
+
+/// <summary>Состояние системных оповещений о входе/выходе в общем чате.</summary>
+public sealed class GeneralNotificationsStatusResponse
+{
+    public bool Enabled { get; set; }
+}
+
+/// <summary>Переключатель системных оповещений в общем чате.</summary>
+public sealed class GeneralNotificationsSettingRequest
 {
     public bool Enabled { get; set; }
 }

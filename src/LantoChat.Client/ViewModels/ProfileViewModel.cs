@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using System.Globalization;
+using System.Windows.Media;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using LantoChat.Client.Services;
@@ -110,8 +111,54 @@ public sealed partial class ProfileViewModel : ObservableObject
     [ObservableProperty]
     private string _editDisplayName = "";
 
+    [ObservableProperty]
+    private string _editMobilePhone = "";
+
+    [ObservableProperty]
+    private string _editWorkPhone = "";
+
     /// <summary>Показывать блок переименования себя (только в собственном профиле).</summary>
     public bool CanEditOwnProfile => IsOwnProfile;
+
+    private string? _mobilePhone;
+    private string? _workPhone;
+
+    /// <summary>Строки с телефонами для отображения в профиле (пусто, если поле не заполнено).</summary>
+    public bool HasMobilePhone => !string.IsNullOrWhiteSpace(_mobilePhone);
+    public bool HasWorkPhone => !string.IsNullOrWhiteSpace(_workPhone);
+    public string MobilePhoneLine => HasMobilePhone ? Loc.Format("profile.phone.mobile_value", _mobilePhone) : "";
+    public string WorkPhoneLine => HasWorkPhone ? Loc.Format("profile.phone.work_value", _workPhone) : "";
+
+    /// <summary>Фото-аватар (загруженный с сервера или сразу после выбора).</summary>
+    [ObservableProperty]
+    private ImageSource? _avatarImage;
+
+    /// <summary>Крупный эмодзи-аватар.</summary>
+    [ObservableProperty]
+    private string _avatarEmoji = "";
+
+    public bool HasAvatarPhoto => AvatarImage is not null;
+    public bool HasAvatarEmoji => AvatarImage is null && !string.IsNullOrWhiteSpace(AvatarEmoji);
+    public bool HasAvatar => HasAvatarPhoto || HasAvatarEmoji;
+    public bool HasAvatarPlaceholder => !HasAvatarPhoto && !HasAvatarEmoji;
+    public string AvatarFallbackLetter => string.IsNullOrWhiteSpace(DisplayName) ? "?" : DisplayName.Trim()[..1].ToUpperInvariant();
+
+    partial void OnAvatarImageChanged(ImageSource? value)
+    {
+        OnPropertyChanged(nameof(HasAvatarPhoto));
+        OnPropertyChanged(nameof(HasAvatarEmoji));
+        OnPropertyChanged(nameof(HasAvatar));
+        OnPropertyChanged(nameof(HasAvatarPlaceholder));
+    }
+
+    partial void OnAvatarEmojiChanged(string value)
+    {
+        OnPropertyChanged(nameof(HasAvatarEmoji));
+        OnPropertyChanged(nameof(HasAvatar));
+        OnPropertyChanged(nameof(HasAvatarPlaceholder));
+    }
+
+    partial void OnDisplayNameChanged(string value) => OnPropertyChanged(nameof(AvatarFallbackLetter));
 
     /// <summary>Заголовок окна: «Профиль» или «Профиль: Имя».</summary>
     [ObservableProperty]
@@ -132,6 +179,22 @@ public sealed partial class ProfileViewModel : ObservableObject
                 ? await _api.GetUserProfileAsync(userId)
                 : await _api.GetMyProfileAsync();
             ApplyProfile(_profile);
+            if (_profile.User.HasAvatarPhoto)
+            {
+                try
+                {
+                    var bytes = await _api.GetUserAvatarAsync(_profile.User.Id);
+                    AvatarImage = AvatarImageService.ImageFromBytes(bytes);
+                }
+                catch
+                {
+                    AvatarImage = null;
+                }
+            }
+            else
+            {
+                AvatarImage = null;
+            }
         }
         catch (ApiException ex)
         {
@@ -166,7 +229,9 @@ public sealed partial class ProfileViewModel : ObservableObject
             var updated = await _api.UpdateMyProfileAsync(new UpdateProfileRequest
             {
                 Username = EditUsername.Trim(),
-                DisplayName = EditDisplayName.Trim()
+                DisplayName = EditDisplayName.Trim(),
+                MobilePhone = EditMobilePhone.Trim(),
+                WorkPhone = EditWorkPhone.Trim()
             });
             _onOwnProfileUpdated?.Invoke(updated);
             await LoadAsync();
@@ -182,6 +247,55 @@ public sealed partial class ProfileViewModel : ObservableObject
         {
             HasError = true;
             ErrorText = Loc["profile.edit.error"];
+        }
+    }
+
+    /// <summary>Выбрать крупный эмодзи-аватар (только для своего профиля).</summary>
+    public Task SetAvatarEmojiAsync(string emoji) =>
+        UpdateAvatarAsync(() => _api.SetAvatarEmojiAsync(emoji), "profile.avatar.saved");
+
+    /// <summary>Загрузить фото-аватар из файла: уменьшить до 128 px и отправить на сервер.</summary>
+    public async Task SetAvatarPhotoAsync(string path)
+    {
+        byte[] png;
+        try { png = AvatarImageService.LoadPhotoAsPng(path); }
+        catch
+        {
+            HasStatus = false;
+            HasError = true;
+            ErrorText = Loc["profile.avatar.error"];
+            return;
+        }
+        await UpdateAvatarAsync(() => _api.SetAvatarPhotoAsync(Convert.ToBase64String(png)), "profile.avatar.saved");
+    }
+
+    /// <summary>Удалить аватар (фото или эмодзи).</summary>
+    public Task RemoveAvatarAsync() =>
+        UpdateAvatarAsync(() => _api.DeleteAvatarAsync(), "profile.avatar.removed");
+
+    private async Task UpdateAvatarAsync(Func<Task<UserDto>> action, string successKey)
+    {
+        if (!IsOwnProfile) return;
+        HasStatus = false;
+        HasError = false;
+        ErrorText = "";
+        try
+        {
+            var updated = await action();
+            _onOwnProfileUpdated?.Invoke(updated);
+            await LoadAsync();
+            HasStatus = true;
+            StatusText = Loc[successKey];
+        }
+        catch (ApiException ex)
+        {
+            HasError = true;
+            ErrorText = ex.LocalizedMessage;
+        }
+        catch
+        {
+            HasError = true;
+            ErrorText = Loc["profile.avatar.error"];
         }
     }
 
@@ -223,10 +337,19 @@ public sealed partial class ProfileViewModel : ObservableObject
         var user = profile.User;
         DisplayName = string.IsNullOrEmpty(user.DisplayName) ? user.Username : user.DisplayName;
         Username = user.Username;
+        _mobilePhone = user.MobilePhone;
+        _workPhone = user.WorkPhone;
+        OnPropertyChanged(nameof(HasMobilePhone));
+        OnPropertyChanged(nameof(HasWorkPhone));
+        OnPropertyChanged(nameof(MobilePhoneLine));
+        OnPropertyChanged(nameof(WorkPhoneLine));
+        AvatarEmoji = user.AvatarEmoji ?? "";
         if (IsOwnProfile)
         {
             EditUsername = user.Username;
             EditDisplayName = user.DisplayName;
+            EditMobilePhone = user.MobilePhone ?? "";
+            EditWorkPhone = user.WorkPhone ?? "";
         }
         RoleText = user.Role == "admin" ? Loc["profile.role.admin"] : Loc["profile.role.user"];
         PresenceText = user.Presence switch

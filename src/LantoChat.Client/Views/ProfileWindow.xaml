@@ -3,151 +3,222 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:services="clr-namespace:LantoChat.Client.Services"
         xmlns:vm="clr-namespace:LantoChat.Client.ViewModels"
+        xmlns:controls="clr-namespace:LantoChat.Client.Controls"
         Title="{Binding WindowTitle}"
-        Width="560" Height="680" MinWidth="460" MinHeight="480"
+        Width="580" Height="760" MinWidth="480" MinHeight="520"
         WindowStartupLocation="CenterOwner" Background="#FFFFFF"
         AutomationProperties.AutomationId="ProfileWindow">
-    <DockPanel Margin="18">
-        <!-- Шапка: имя, логин, роль, статус -->
-        <Grid DockPanel.Dock="Top">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="*" />
-                <ColumnDefinition Width="Auto" />
-            </Grid.ColumnDefinitions>
-            <StackPanel>
-                <TextBlock Text="{Binding DisplayName}" FontSize="19" FontWeight="SemiBold" />
-                <TextBlock FontSize="12" Foreground="#6B7280" Margin="0,2,0,0">
-                    <Run Text="{Binding [profile.username], Source={x:Static services:LocalizationService.Instance}, Mode=OneWay}" />
-                    <Run Text=": " />
-                    <Run Text="{Binding Username, Mode=OneWay}" />
-                    <Run Text="  •  " />
-                    <Run Text="{Binding RoleText, Mode=OneWay}" />
-                    <Run Text="  •  " />
-                    <Run Text="{Binding PresenceText, Mode=OneWay}" />
-                </TextBlock>
-                <TextBlock Text="{Binding ActiveSessionsText}" FontSize="12" Foreground="#6B7280" Margin="0,4,0,0"
-                           Visibility="{Binding ShowSessions, Converter={StaticResource BoolToVis}}" />
-            </StackPanel>
-            <Button Grid.Column="1" VerticalAlignment="Top" Padding="12,5"
-                    AutomationProperties.AutomationId="ProfileRefreshButton"
-                    Content="{Binding [profile.refresh], Source={x:Static services:LocalizationService.Instance}}"
-                    Command="{Binding RefreshCommand}" />
-        </Grid>
-
-        <!-- Переименование себя (только собственный профиль) -->
-        <Border DockPanel.Dock="Top" Background="#F9FAFB" BorderBrush="#E5E7EB" BorderThickness="1"
-                CornerRadius="8" Padding="10" Margin="0,12,0,0"
-                Visibility="{Binding CanEditOwnProfile, Converter={StaticResource BoolToVis}}">
-            <StackPanel>
-                <TextBlock Text="{Binding [profile.edit.title], Source={x:Static services:LocalizationService.Instance}}"
-                           FontSize="13" FontWeight="SemiBold" />
-                <Grid Margin="0,8,0,0">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="*" />
-                    </Grid.ColumnDefinitions>
-                    <StackPanel Margin="0,0,8,0">
-                        <TextBlock Text="{Binding [profile.edit.username], Source={x:Static services:LocalizationService.Instance}}"
-                                   FontSize="11" Foreground="#374151" />
-                        <TextBox AutomationProperties.AutomationId="ProfileEditUsername"
-                                 Text="{Binding EditUsername, UpdateSourceTrigger=PropertyChanged}"
-                                 Margin="0,3,0,0" Padding="4,2" />
+    <Grid>
+        <DockPanel Margin="18">
+            <!-- Шапка: аватар, имя, логин, роль, статус, телефоны -->
+            <Grid DockPanel.Dock="Top">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <StackPanel Orientation="Horizontal">
+                    <Grid Width="72" Height="72" Margin="0,0,14,0" VerticalAlignment="Top">
+                        <!-- Заглушка с первой буквой имени -->
+                        <Ellipse Width="72" Height="72" Fill="#EEF2FF"
+                                 Visibility="{Binding HasAvatarPlaceholder, Converter={StaticResource BoolToVis}}" />
+                        <TextBlock Text="{Binding AvatarFallbackLetter}" FontSize="30" FontWeight="SemiBold"
+                                   Foreground="#4F46E5" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                   Visibility="{Binding HasAvatarPlaceholder, Converter={StaticResource BoolToVis}}" />
+                        <!-- Фото-аватар -->
+                        <Ellipse Width="72" Height="72"
+                                 Visibility="{Binding HasAvatarPhoto, Converter={StaticResource BoolToVis}}">
+                            <Ellipse.Fill>
+                                <ImageBrush ImageSource="{Binding AvatarImage}" Stretch="UniformToFill" />
+                            </Ellipse.Fill>
+                        </Ellipse>
+                        <!-- Крупный эмодзи-аватар -->
+                        <TextBlock Text="{Binding AvatarEmoji}" FontSize="42"
+                                   FontFamily="Segoe UI Emoji" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                   Visibility="{Binding HasAvatarEmoji, Converter={StaticResource BoolToVis}}" />
+                    </Grid>
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock Text="{Binding DisplayName}" FontSize="19" FontWeight="SemiBold" TextWrapping="Wrap" />
+                        <TextBlock FontSize="12" Foreground="#6B7280" Margin="0,2,0,0">
+                            <Run Text="{Binding [profile.username], Source={x:Static services:LocalizationService.Instance}, Mode=OneWay}" />
+                            <Run Text=": " />
+                            <Run Text="{Binding Username, Mode=OneWay}" />
+                            <Run Text="  •  " />
+                            <Run Text="{Binding RoleText, Mode=OneWay}" />
+                            <Run Text="  •  " />
+                            <Run Text="{Binding PresenceText, Mode=OneWay}" />
+                        </TextBlock>
+                        <TextBlock Text="{Binding MobilePhoneLine}" FontSize="12" Foreground="#4B5563" Margin="0,3,0,0"
+                                   Visibility="{Binding HasMobilePhone, Converter={StaticResource BoolToVis}}" />
+                        <TextBlock Text="{Binding WorkPhoneLine}" FontSize="12" Foreground="#4B5563" Margin="0,2,0,0"
+                                   Visibility="{Binding HasWorkPhone, Converter={StaticResource BoolToVis}}" />
+                        <TextBlock Text="{Binding ActiveSessionsText}" FontSize="12" Foreground="#6B7280" Margin="0,4,0,0"
+                                   Visibility="{Binding ShowSessions, Converter={StaticResource BoolToVis}}" />
                     </StackPanel>
-                    <StackPanel Grid.Column="1">
-                        <TextBlock Text="{Binding [profile.edit.display_name], Source={x:Static services:LocalizationService.Instance}}"
-                                   FontSize="11" Foreground="#374151" />
-                        <TextBox AutomationProperties.AutomationId="ProfileEditDisplayName"
-                                 Text="{Binding EditDisplayName, UpdateSourceTrigger=PropertyChanged}"
-                                 Margin="0,3,0,0" Padding="4,2" />
-                    </StackPanel>
-                </Grid>
-                <Button AutomationProperties.AutomationId="ProfileSaveButton"
-                        Content="{Binding [profile.edit.save], Source={x:Static services:LocalizationService.Instance}}"
-                        Command="{Binding SaveOwnProfileCommand}" HorizontalAlignment="Right"
-                        Margin="0,8,0,0" Padding="14,4" FontSize="12" />
-            </StackPanel>
-        </Border>
+                </StackPanel>
+                <Button Grid.Column="1" VerticalAlignment="Top" Padding="12,5"
+                        AutomationProperties.AutomationId="ProfileRefreshButton"
+                        Content="{Binding [profile.refresh], Source={x:Static services:LocalizationService.Instance}}"
+                        Command="{Binding RefreshCommand}" />
+            </Grid>
 
-        <!-- Очистка клиентских данных (только собственный профиль) -->
-        <Border DockPanel.Dock="Bottom" BorderBrush="#E5E7EB" BorderThickness="0,1,0,0" Padding="0,12,0,0" Margin="0,12,0,0"
-                Visibility="{Binding ShowCleanup, Converter={StaticResource BoolToVis}}">
-            <StackPanel>
-                <TextBlock Text="{Binding LastCleanupText}" FontSize="12" Foreground="#374151" />
-                <TextBlock Text="{Binding RetentionText}" FontSize="12" Foreground="#374151" Margin="0,3,0,0" />
-                <CheckBox Margin="0,10,0,0" IsChecked="{Binding AllowOfflineCleanup}"
-                          AutomationProperties.AutomationId="ProfileAllowOfflineCheck"
-                          Content="{Binding [profile.cleanup_fallback], Source={x:Static services:LocalizationService.Instance}}" />
-            </StackPanel>
-        </Border>
+            <!-- Редактирование собственного профиля -->
+            <Border DockPanel.Dock="Top" Background="#F9FAFB" BorderBrush="#E5E7EB" BorderThickness="1"
+                    CornerRadius="8" Padding="10" Margin="0,12,0,0"
+                    Visibility="{Binding CanEditOwnProfile, Converter={StaticResource BoolToVis}}">
+                <StackPanel>
+                    <TextBlock Text="{Binding [profile.edit.title], Source={x:Static services:LocalizationService.Instance}}"
+                               FontSize="13" FontWeight="SemiBold" />
+                    <Grid Margin="0,8,0,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Margin="0,0,8,0">
+                            <TextBlock Text="{Binding [profile.edit.username], Source={x:Static services:LocalizationService.Instance}}"
+                                       FontSize="11" Foreground="#374151" />
+                            <TextBox AutomationProperties.AutomationId="ProfileEditUsername"
+                                     Text="{Binding EditUsername, UpdateSourceTrigger=PropertyChanged}"
+                                     Margin="0,3,0,0" Padding="4,2" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="1">
+                            <TextBlock Text="{Binding [profile.edit.display_name], Source={x:Static services:LocalizationService.Instance}}"
+                                       FontSize="11" Foreground="#374151" />
+                            <TextBox AutomationProperties.AutomationId="ProfileEditDisplayName"
+                                     Text="{Binding EditDisplayName, UpdateSourceTrigger=PropertyChanged}"
+                                     Margin="0,3,0,0" Padding="4,2" />
+                        </StackPanel>
+                    </Grid>
+                    <Grid Margin="0,8,0,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Margin="0,0,8,0">
+                            <TextBlock Text="{Binding [profile.phone.mobile], Source={x:Static services:LocalizationService.Instance}}"
+                                       FontSize="11" Foreground="#374151" />
+                            <TextBox AutomationProperties.AutomationId="ProfileEditMobilePhone"
+                                     Text="{Binding EditMobilePhone, UpdateSourceTrigger=PropertyChanged}"
+                                     Margin="0,3,0,0" Padding="4,2" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="1">
+                            <TextBlock Text="{Binding [profile.phone.work], Source={x:Static services:LocalizationService.Instance}}"
+                                       FontSize="11" Foreground="#374151" />
+                            <TextBox AutomationProperties.AutomationId="ProfileEditWorkPhone"
+                                     Text="{Binding EditWorkPhone, UpdateSourceTrigger=PropertyChanged}"
+                                     Margin="0,3,0,0" Padding="4,2" />
+                        </StackPanel>
+                    </Grid>
+                    <Grid Margin="0,10,0,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <Button Content="{Binding [profile.avatar.photo], Source={x:Static services:LocalizationService.Instance}}"
+                                    Click="OnChooseAvatarPhotoClick" Padding="10,4" FontSize="12"
+                                    AutomationProperties.AutomationId="ProfileAvatarPhotoButton" />
+                            <Button x:Name="AvatarEmojiButton"
+                                    Content="{Binding [profile.avatar.emoji], Source={x:Static services:LocalizationService.Instance}}"
+                                    Click="OnAvatarEmojiClick" Padding="10,4" FontSize="12" Margin="6,0,0,0"
+                                    AutomationProperties.AutomationId="ProfileAvatarEmojiButton" />
+                            <Button Content="{Binding [profile.avatar.remove], Source={x:Static services:LocalizationService.Instance}}"
+                                    Click="OnRemoveAvatarClick" Padding="10,4" FontSize="12" Margin="6,0,0,0"
+                                    Visibility="{Binding HasAvatar, Converter={StaticResource BoolToVis}}"
+                                    AutomationProperties.AutomationId="ProfileAvatarRemoveButton" />
+                        </StackPanel>
+                        <Button Grid.Column="1" AutomationProperties.AutomationId="ProfileSaveButton"
+                                Content="{Binding [profile.edit.save], Source={x:Static services:LocalizationService.Instance}}"
+                                Command="{Binding SaveOwnProfileCommand}" Padding="14,4" FontSize="12" />
+                    </Grid>
+                </StackPanel>
+            </Border>
 
-        <!-- Ошибка загрузки -->
-        <Border DockPanel.Dock="Top" Background="#FEF2F2" CornerRadius="6" Padding="10,8" Margin="0,12,0,0"
-                Visibility="{Binding HasError, Converter={StaticResource BoolToVis}}">
-            <TextBlock Text="{Binding ErrorText}" Foreground="#B91C1C" FontSize="12" TextWrapping="Wrap" />
-        </Border>
+            <!-- Очистка клиентских данных (только собственный профиль) -->
+            <Border DockPanel.Dock="Bottom" BorderBrush="#E5E7EB" BorderThickness="0,1,0,0" Padding="0,12,0,0" Margin="0,12,0,0"
+                    Visibility="{Binding ShowCleanup, Converter={StaticResource BoolToVis}}">
+                <StackPanel>
+                    <TextBlock Text="{Binding LastCleanupText}" FontSize="12" Foreground="#374151" />
+                    <TextBlock Text="{Binding RetentionText}" FontSize="12" Foreground="#374151" Margin="0,3,0,0" />
+                    <CheckBox Margin="0,10,0,0" IsChecked="{Binding AllowOfflineCleanup}"
+                              AutomationProperties.AutomationId="ProfileAllowOfflineCheck"
+                              Content="{Binding [profile.cleanup_fallback], Source={x:Static services:LocalizationService.Instance}}" />
+                </StackPanel>
+            </Border>
 
-        <!-- Результат действия (например, завершение сессии) -->
-        <Border DockPanel.Dock="Top" Background="#ECFDF5" CornerRadius="6" Padding="10,8" Margin="0,12,0,0"
-                Visibility="{Binding HasStatus, Converter={StaticResource BoolToVis}}">
-            <TextBlock Text="{Binding StatusText}" Foreground="#047857" FontSize="12" TextWrapping="Wrap" />
-        </Border>
+            <!-- Ошибка -->
+            <Border DockPanel.Dock="Top" Background="#FEF2F2" CornerRadius="6" Padding="10,8" Margin="0,12,0,0"
+                    Visibility="{Binding HasError, Converter={StaticResource BoolToVis}}">
+                <TextBlock Text="{Binding ErrorText}" Foreground="#B91C1C" FontSize="12" TextWrapping="Wrap" />
+            </Border>
 
-        <Grid Margin="0,14,0,0" Visibility="{Binding ShowSessions, Converter={StaticResource BoolToVis}}">
-            <TextBlock Text="{Binding [profile.sessions], Source={x:Static services:LocalizationService.Instance}}"
-                       FontSize="13" FontWeight="SemiBold" VerticalAlignment="Top" />
-            <TextBlock Text="{Binding [profile.sessions.empty], Source={x:Static services:LocalizationService.Instance}}"
-                       FontSize="12" Foreground="#6B7280" Margin="0,26,0,0" VerticalAlignment="Top"
-                       Visibility="{Binding IsEmptySessions, Converter={StaticResource BoolToVis}}" />
-            <TextBlock Text="{Binding [profile.loading], Source={x:Static services:LocalizationService.Instance}}"
-                       FontSize="12" Foreground="#6B7280" Margin="0,26,0,0" VerticalAlignment="Top"
-                       Visibility="{Binding IsLoading, Converter={StaticResource BoolToVis}}" />
+            <!-- Результат действия -->
+            <Border DockPanel.Dock="Top" Background="#ECFDF5" CornerRadius="6" Padding="10,8" Margin="0,12,0,0"
+                    Visibility="{Binding HasStatus, Converter={StaticResource BoolToVis}}">
+                <TextBlock Text="{Binding StatusText}" Foreground="#047857" FontSize="12" TextWrapping="Wrap" />
+            </Border>
 
-            <ScrollViewer Margin="0,26,0,0" VerticalScrollBarVisibility="Auto"
-                          Visibility="{Binding HasSessions, Converter={StaticResource BoolToVis}}">
-                <ItemsControl ItemsSource="{Binding Sessions}">
-                    <ItemsControl.ItemTemplate>
-                        <DataTemplate DataType="{x:Type vm:SessionItemViewModel}">
-                            <Border Background="#F9FAFB" BorderBrush="#E5E7EB" BorderThickness="1" CornerRadius="8"
-                                    Padding="10,8" Margin="0,0,0,8">
-                                <Grid>
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="*" />
-                                        <ColumnDefinition Width="Auto" />
-                                    </Grid.ColumnDefinitions>
-                                    <StackPanel>
-                                        <StackPanel Orientation="Horizontal">
-                                            <Ellipse Width="8" Height="8" VerticalAlignment="Center">
-                                                <Ellipse.Style>
-                                                    <Style TargetType="Ellipse">
-                                                        <Setter Property="Fill" Value="#9CA3AF" />
-                                                        <Style.Triggers>
-                                                            <DataTrigger Binding="{Binding IsActive}" Value="True">
-                                                                <Setter Property="Fill" Value="#22C55E" />
-                                                            </DataTrigger>
-                                                        </Style.Triggers>
-                                                    </Style>
-                                                </Ellipse.Style>
-                                            </Ellipse>
-                                            <TextBlock Text="{Binding Title}" FontSize="13" FontWeight="SemiBold" Margin="6,0,0,0" />
-                                            <TextBlock Text="{Binding StateText}" FontSize="11" Foreground="#6B7280" Margin="8,0,0,0"
-                                                       VerticalAlignment="Center" />
+            <Grid Margin="0,14,0,0" Visibility="{Binding ShowSessions, Converter={StaticResource BoolToVis}}">
+                <TextBlock Text="{Binding [profile.sessions], Source={x:Static services:LocalizationService.Instance}}"
+                           FontSize="13" FontWeight="SemiBold" VerticalAlignment="Top" />
+                <TextBlock Text="{Binding [profile.sessions.empty], Source={x:Static services:LocalizationService.Instance}}"
+                           FontSize="12" Foreground="#6B7280" Margin="0,26,0,0" VerticalAlignment="Top"
+                           Visibility="{Binding IsEmptySessions, Converter={StaticResource BoolToVis}}" />
+                <TextBlock Text="{Binding [profile.loading], Source={x:Static services:LocalizationService.Instance}}"
+                           FontSize="12" Foreground="#6B7280" Margin="0,26,0,0" VerticalAlignment="Top"
+                           Visibility="{Binding IsLoading, Converter={StaticResource BoolToVis}}" />
+
+                <ScrollViewer Margin="0,26,0,0" VerticalScrollBarVisibility="Auto"
+                              Visibility="{Binding HasSessions, Converter={StaticResource BoolToVis}}">
+                    <ItemsControl ItemsSource="{Binding Sessions}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate DataType="{x:Type vm:SessionItemViewModel}">
+                                <Border Background="#F9FAFB" BorderBrush="#E5E7EB" BorderThickness="1" CornerRadius="8"
+                                        Padding="10,8" Margin="0,0,0,8">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel>
+                                            <StackPanel Orientation="Horizontal">
+                                                <Ellipse Width="8" Height="8" VerticalAlignment="Center">
+                                                    <Ellipse.Style>
+                                                        <Style TargetType="Ellipse">
+                                                            <Setter Property="Fill" Value="#9CA3AF" />
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding IsActive}" Value="True">
+                                                                    <Setter Property="Fill" Value="#22C55E" />
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </Ellipse.Style>
+                                                </Ellipse>
+                                                <TextBlock Text="{Binding Title}" FontSize="13" FontWeight="SemiBold" Margin="6,0,0,0" />
+                                                <TextBlock Text="{Binding StateText}" FontSize="11" Foreground="#6B7280" Margin="8,0,0,0"
+                                                           VerticalAlignment="Center" />
+                                            </StackPanel>
+                                            <TextBlock Text="{Binding Details}" FontSize="11" Foreground="#4B5563" Margin="0,4,0,0" TextWrapping="Wrap" />
+                                            <TextBlock Text="{Binding Timestamps}" FontSize="11" Foreground="#6B7280" Margin="0,2,0,0" TextWrapping="Wrap" />
                                         </StackPanel>
-                                        <TextBlock Text="{Binding Details}" FontSize="11" Foreground="#4B5563" Margin="0,4,0,0" TextWrapping="Wrap" />
-                                        <TextBlock Text="{Binding Timestamps}" FontSize="11" Foreground="#6B7280" Margin="0,2,0,0" TextWrapping="Wrap" />
-                                    </StackPanel>
-                                    <!-- Завершение сессии администратором -->
-                                    <Button Grid.Column="1" VerticalAlignment="Center" Margin="8,0,0,0" Padding="10,4" FontSize="11"
-                                            AutomationProperties.AutomationId="TerminateSessionButton"
-                                            Content="{Binding [profile.session.terminate], Source={x:Static services:LocalizationService.Instance}}"
-                                            Visibility="{Binding CanTerminate, Converter={StaticResource BoolToVis}}"
-                                            Command="{Binding DataContext.TerminateSessionCommand, RelativeSource={RelativeSource AncestorType=Window}}"
-                                            CommandParameter="{Binding}" />
-                                </Grid>
-                            </Border>
-                        </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                </ItemsControl>
-            </ScrollViewer>
-        </Grid>
-    </DockPanel>
+                                        <Button Grid.Column="1" VerticalAlignment="Center" Margin="8,0,0,0" Padding="10,4" FontSize="11"
+                                                AutomationProperties.AutomationId="TerminateSessionButton"
+                                                Content="{Binding [profile.session.terminate], Source={x:Static services:LocalizationService.Instance}}"
+                                                Visibility="{Binding CanTerminate, Converter={StaticResource BoolToVis}}"
+                                                Command="{Binding DataContext.TerminateSessionCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                CommandParameter="{Binding}" />
+                                    </Grid>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </ScrollViewer>
+            </Grid>
+        </DockPanel>
+
+        <!-- Пикер крупного эмодзи-аватара -->
+        <Popup x:Name="AvatarEmojiPopup" PlacementTarget="{Binding ElementName=AvatarEmojiButton}"
+               Placement="Bottom" StaysOpen="False" AllowsTransparency="True" PopupAnimation="Fade">
+            <controls:EmojiPicker x:Name="AvatarEmojiPicker" EmojiSelected="OnAvatarEmojiSelected" />
+        </Popup>
+    </Grid>
 </Window>

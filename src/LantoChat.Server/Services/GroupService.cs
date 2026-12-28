@@ -67,7 +67,14 @@ public sealed class GroupService
     public async Task AddUserToSystemGroupAsync(long userId, CancellationToken ct = default)
     {
         var systemGroupId = await EnsureSystemGroupAsync(ct);
-        await _groups.AddMemberAsync(systemGroupId, userId, TimeUtil.NowIso(), ct);
+        var added = await _groups.AddMemberAsync(systemGroupId, userId, TimeUtil.NowIso(), ct);
+        if (!added) return;
+
+        // Новый пользователь автоматически попадает в «Общую»: сообщаем всем подключённым
+        // клиентам, иначе список участников общего чата остаётся старым до перезапуска.
+        var memberIds = await _groups.GetMemberIdsAsync(systemGroupId, ct);
+        await _sync.NotifyMembershipChangedAsync(systemGroupId, "member_added", memberIds, userId)
+            .ConfigureAwait(false);
     }
 
     /// <summary>Список групп пользователя (системная всегда первая) с числом участников онлайн.</summary>

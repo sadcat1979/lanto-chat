@@ -8,8 +8,23 @@ public sealed class UserRow
     public string DisplayName { get; set; } = "";
     public string PasswordHash { get; set; } = "";
     public string Role { get; set; } = "user";
+    public string? MobilePhone { get; set; }
+    public string? WorkPhone { get; set; }
+    /// <summary>Крупный эмодзи-аватар (если выбран вместо фото).</summary>
+    public string? AvatarEmoji { get; set; }
+    /// <summary>Время загрузки фото-аватара; null — фото нет (показан эмодзи или стандартный кружок).</summary>
+    public string? AvatarUpdatedAt { get; set; }
     public string CreatedAt { get; set; } = "";
     public string? LastSeenAt { get; set; }
+}
+
+/// <summary>Строка таблицы user_avatars: фото-аватар пользователя.</summary>
+public sealed class UserAvatarRow
+{
+    public long UserId { get; set; }
+    public string ContentType { get; set; } = "image/png";
+    public byte[] Data { get; set; } = Array.Empty<byte>();
+    public string UpdatedAt { get; set; } = "";
 }
 
 /// <summary>Строка таблицы groups.</summary>

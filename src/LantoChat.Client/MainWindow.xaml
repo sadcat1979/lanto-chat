@@ -13,7 +13,8 @@
         AllowDrop="True" DragOver="OnDragOver" Drop="OnDrop">
     <Grid>
         <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="270" />
+            <ColumnDefinition x:Name="GroupsColumn" Width="270" MinWidth="180" MaxWidth="600" />
+            <ColumnDefinition Width="Auto" />
             <ColumnDefinition Width="*" />
         </Grid.ColumnDefinitions>
 
@@ -30,19 +31,28 @@
                 </StackPanel>
                 <!-- Открыть окна профиля (сессии, очистка), настроек и админ-панели -->
                 <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Top">
-                    <Button Padding="8,3" FontSize="11"
+                    <Button Width="30" Height="28" Padding="0"
                             AutomationProperties.AutomationId="OpenProfileButton"
-                            Content="{Binding [profile.open], Source={x:Static services:LocalizationService.Instance}}"
-                            Click="OnProfileClick" />
-                    <Button Padding="8,3" FontSize="11" Margin="6,0,0,0"
+                            AutomationProperties.Name="{Binding [profile.open], Source={x:Static services:LocalizationService.Instance}}"
+                            ToolTip="{Binding [profile.open], Source={x:Static services:LocalizationService.Instance}}"
+                            Click="OnProfileClick">
+                        <TextBlock Text="&#xE77B;" FontFamily="Segoe MDL2 Assets" FontSize="15" Foreground="#374151" />
+                    </Button>
+                    <Button Width="30" Height="28" Padding="0" Margin="4,0,0,0"
                             AutomationProperties.AutomationId="SettingsButton"
-                            Content="{Binding [tray.settings], Source={x:Static services:LocalizationService.Instance}}"
-                            Click="OnSettingsClick" />
-                    <Button Padding="8,3" FontSize="11" Margin="6,0,0,0"
+                            AutomationProperties.Name="{Binding [tray.settings], Source={x:Static services:LocalizationService.Instance}}"
+                            ToolTip="{Binding [tray.settings], Source={x:Static services:LocalizationService.Instance}}"
+                            Click="OnSettingsClick">
+                        <TextBlock Text="&#xE713;" FontFamily="Segoe MDL2 Assets" FontSize="15" Foreground="#374151" />
+                    </Button>
+                    <Button Width="30" Height="28" Padding="0" Margin="4,0,0,0"
                             AutomationProperties.AutomationId="AdminButton"
-                            Content="{Binding [admin.open], Source={x:Static services:LocalizationService.Instance}}"
+                            AutomationProperties.Name="{Binding [admin.open], Source={x:Static services:LocalizationService.Instance}}"
+                            ToolTip="{Binding [admin.open], Source={x:Static services:LocalizationService.Instance}}"
                             Visibility="{Binding IsAdmin, Converter={StaticResource BoolToVis}}"
-                            Click="OnAdminClick" />
+                            Click="OnAdminClick">
+                        <TextBlock Text="&#xE7EF;" FontFamily="Segoe MDL2 Assets" FontSize="15" Foreground="#374151" />
+                    </Button>
                 </StackPanel>
             </Grid>
 
@@ -83,8 +93,15 @@
             </ListBox>
         </DockPanel>
 
+        <!-- Вертикальный разделитель ширины панели групп (позиция запоминается в settings.json) -->
+        <GridSplitter Grid.Column="1" Width="5" HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
+                      Background="#E5E7EB" Cursor="SizeWE" ResizeDirection="Columns" ResizeBehavior="PreviousAndNext"
+                      AutomationProperties.AutomationId="GroupsSplitter"
+                      ToolTip="{Binding [main.groups_resize], Source={x:Static services:LocalizationService.Instance}}"
+                      DragCompleted="OnGroupsSplitterDragCompleted" />
+
         <!-- Правая панель: заголовок чата, лента, ввод -->
-        <Grid Grid.Column="1">
+        <Grid Grid.Column="2">
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="*" />
@@ -111,7 +128,8 @@
                                         ToolTip="{Binding Tooltip}" Tag="{Binding}"
                                         MouseRightButtonUp="OnMemberRightClick">
                                     <StackPanel Orientation="Horizontal">
-                                        <Ellipse Width="8" Height="8" VerticalAlignment="Center">
+                                        <Ellipse Width="8" Height="8" VerticalAlignment="Center"
+                                                 Visibility="{Binding ShowPresenceDot, Converter={StaticResource BoolToVis}}">
                                             <Ellipse.Style>
                                                 <Style TargetType="Ellipse">
                                                     <Setter Property="Fill" Value="#9CA3AF" />
@@ -154,7 +172,7 @@
                         <DataTemplate DataType="{x:Type vm:MessageItemViewModel}">
                             <Grid Margin="12,3">
                                 <!-- Системное событие -->
-                                <TextBlock Text="{Binding Text}" FontSize="12" Foreground="#6B7280"
+                                <TextBlock Text="{Binding Text}" FontSize="11" Foreground="#9CA3AF"
                                            HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap"
                                            Visibility="{Binding IsSystem, Converter={StaticResource BoolToVis}}" />
 

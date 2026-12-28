@@ -29,4 +29,7 @@ public sealed class ClientSettings
 
     /// <summary>Автозапуск клиента вместе с Windows (по умолчанию включён).</summary>
     public bool AutoStart { get; set; } = true;
+
+    /// <summary>Ширина панели групп/чатов в главном окне, px.</summary>
+    public double GroupsPaneWidth { get; set; } = 270;
 }

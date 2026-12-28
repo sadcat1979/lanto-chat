@@ -39,6 +39,9 @@ public sealed partial class MemberItemViewModel : ObservableObject
     /// <summary>Не в сети (серая точка).</summary>
     public bool IsOffline => Presence == "offline";
 
+    /// <summary>Показывать индикатор статуса: онлайн — зелёный кружок, отошёл — жёлтый, оффлайн — без знака.</summary>
+    public bool ShowPresenceDot => !IsOffline;
+
     /// <summary>Текст статуса присутствия.</summary>
     public string PresenceText => Presence switch
     {
@@ -91,6 +94,7 @@ public sealed partial class MemberItemViewModel : ObservableObject
         OnPropertyChanged(nameof(IsOnline));
         OnPropertyChanged(nameof(IsAway));
         OnPropertyChanged(nameof(IsOffline));
+        OnPropertyChanged(nameof(ShowPresenceDot));
         OnPropertyChanged(nameof(PresenceText));
         OnPropertyChanged(nameof(Tooltip));
     }

@@ -2,6 +2,7 @@ using LantoChat.Server.Api;
 using LantoChat.Server.Security;
 using LantoChat.Server.Services;
 using LantoChat.Server.Storage;
+using LantoChat.Server.WebSockets;
 using LantoChat.Shared;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -22,17 +23,20 @@ public sealed class AdminUsersController : ControllerBase
     private readonly SessionService _sessions;
     private readonly PasswordHasher _hasher;
     private readonly TokenService _tokens;
+    private readonly ConnectionManager _connections;
 
     /// <summary>Сериализует изменения ролей, чтобы два администратора не сняли роль друг с друга одновременно.</summary>
     private static readonly SemaphoreSlim UpdateGate = new(1, 1);
 
-    public AdminUsersController(UserRepository users, GroupService groups, SessionService sessions, PasswordHasher hasher, TokenService tokens)
+    public AdminUsersController(UserRepository users, GroupService groups, SessionService sessions,
+        PasswordHasher hasher, TokenService tokens, ConnectionManager connections)
     {
         _users = users;
         _groups = groups;
         _sessions = sessions;
         _hasher = hasher;
         _tokens = tokens;
+        _connections = connections;
     }
 
     /// <summary>Создать пользователя. Новый пользователь вступает в системную группу.</summary>
@@ -151,6 +155,43 @@ public sealed class AdminUsersController : ControllerBase
         var activeSessions = await _sessions.GetActiveSessionCountAsync(user.Id, ct);
         return Ok(DtoMapper.ToDto(user, presence, activeSessions,
             _hasher.Verify(DefaultAdminCredentials.Password, user.PasswordHash)));
+    }
+
+    /// <summary>
+    /// Удалить пользователя. Удалять нельзя только самого первого пользователя-администратора;
+    /// остальные учётные записи (включая других администраторов) удаляются. Сообщения остаются
+    /// в истории без автора, членства/токены/сессии удаляются каскадно.
+    /// </summary>
+    [HttpDelete("{id:long}")]
+    public async Task<IActionResult> Delete(long id, CancellationToken ct)
+    {
+        await UpdateGate.WaitAsync(ct).ConfigureAwait(false);
+        try
+        {
+            return await DeleteCoreAsync(id, ct).ConfigureAwait(false);
+        }
+        finally
+        {
+            UpdateGate.Release();
+        }
+    }
+
+    private async Task<IActionResult> DeleteCoreAsync(long id, CancellationToken ct)
+    {
+        var existing = await _users.GetByIdAsync(id, ct);
+        if (existing is null) return ApiResults.NotFound(ErrorKeys.UserNotFound);
+        if (await _users.IsFirstUserAsync(id, ct)) return ApiResults.Forbidden(ErrorKeys.CannotDeleteFirstAdmin);
+
+        await _tokens.RevokeAllForUserAsync(id, ct).ConfigureAwait(false);
+        await _sessions.TerminateAllForUserAsync(id, ct: ct).ConfigureAwait(false);
+        await _users.DeleteAsync(id, ct).ConfigureAwait(false);
+        await _connections.BroadcastAsync(JsonDefaults.Serialize(new
+        {
+            type = WsMessageTypes.UserDeleted,
+            userId = id
+        })).ConfigureAwait(false);
+
+        return NoContent();
     }
 
     /// <summary>Нормализация роли: известны только "admin" и "user"; пусто → "user".</summary>

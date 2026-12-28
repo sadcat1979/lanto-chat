@@ -289,6 +289,18 @@ public sealed partial class MessageItemViewModel : ObservableObject
         if (IsSystem) Text = FormatSystemEvent(Dto?.SystemEvent, Author);
     }
 
+    /// <summary>Автор сообщения удалён: показываем стандартную подпись вместо имени.</summary>
+    public void MarkAuthorDeleted()
+    {
+        if (Dto is not null)
+        {
+            Dto.UserId = null;
+            Dto.UserName = null;
+        }
+        Author = Loc["main.unknown_user"];
+        if (IsSystem) Text = FormatSystemEvent(Dto?.SystemEvent, Author);
+    }
+
     /// <summary>Отметить сообщение как неотправленное (сервер вернул error или загрузка не удалась).</summary>
     public void MarkFailed()
     {
@@ -437,6 +449,8 @@ public sealed partial class MessageItemViewModel : ObservableObject
             SystemEvents.UserLeft => "system.user_left",
             SystemEvents.MemberAdded => "system.member_added",
             SystemEvents.MemberRemoved => "system.member_removed",
+            SystemEvents.UserConnected => "system.user_connected",
+            SystemEvents.UserDisconnected => "system.user_disconnected",
             _ => "system.unknown"
         };
         return key == "system.unknown" ? Loc[key] : Loc.Format(key, author);

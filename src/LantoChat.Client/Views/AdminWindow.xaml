@@ -109,6 +109,30 @@
                                   HeadersVisibility="Column" GridLinesVisibility="Horizontal"
                                   FontSize="12">
                             <DataGrid.Columns>
+                                <DataGridTemplateColumn Width="28">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <Ellipse Width="8" Height="8" HorizontalAlignment="Center" VerticalAlignment="Center">
+                                                <Ellipse.Style>
+                                                    <Style TargetType="Ellipse">
+                                                        <Setter Property="Fill" Value="#22C55E" />
+                                                        <Setter Property="Visibility" Value="Collapsed" />
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding Presence}" Value="online">
+                                                                <Setter Property="Visibility" Value="Visible" />
+                                                                <Setter Property="Fill" Value="#22C55E" />
+                                                            </DataTrigger>
+                                                            <DataTrigger Binding="{Binding Presence}" Value="away">
+                                                                <Setter Property="Visibility" Value="Visible" />
+                                                                <Setter Property="Fill" Value="#F59E0B" />
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </Ellipse.Style>
+                                            </Ellipse>
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
                                 <DataGridTextColumn Width="*"
                                     Header="{Binding [admin.sessions.column.user], Source={x:Static services:LocalizationService.Instance}}"
                                     Binding="{Binding DisplayName}" />
@@ -130,12 +154,18 @@
                         <RowDefinition Height="*" />
                     </Grid.RowDefinitions>
 
-                    <!-- Переключатель самостоятельной регистрации -->
-                    <CheckBox x:Name="RegistrationCheck"
-                              AutomationProperties.AutomationId="AdminRegistrationCheck"
-                              Grid.Row="0"
-                              Content="{Binding [admin.users.registration], Source={x:Static services:LocalizationService.Instance}}"
-                              IsChecked="{Binding RegistrationEnabled}" Margin="0,0,0,8" />
+                    <StackPanel Grid.Row="0" Margin="0,0,0,8">
+                        <!-- Переключатель самостоятельной регистрации -->
+                        <CheckBox x:Name="RegistrationCheck"
+                                  AutomationProperties.AutomationId="AdminRegistrationCheck"
+                                  Content="{Binding [admin.users.registration], Source={x:Static services:LocalizationService.Instance}}"
+                                  IsChecked="{Binding RegistrationEnabled}" Margin="0,0,0,6" />
+                        <!-- Системные оповещения в общем чате -->
+                        <CheckBox x:Name="GeneralNotificationsCheck"
+                                  AutomationProperties.AutomationId="AdminGeneralNotificationsCheck"
+                                  Content="{Binding [admin.users.general_notifications], Source={x:Static services:LocalizationService.Instance}}"
+                                  IsChecked="{Binding GeneralNotificationsEnabled}" />
+                    </StackPanel>
 
                     <Grid Grid.Row="1">
                         <Grid.ColumnDefinitions>
@@ -153,6 +183,30 @@
                                   HeadersVisibility="Column" GridLinesVisibility="Horizontal"
                                   FontSize="12">
                             <DataGrid.Columns>
+                                <DataGridTemplateColumn Width="28">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <Ellipse Width="8" Height="8" HorizontalAlignment="Center" VerticalAlignment="Center">
+                                                <Ellipse.Style>
+                                                    <Style TargetType="Ellipse">
+                                                        <Setter Property="Fill" Value="#22C55E" />
+                                                        <Setter Property="Visibility" Value="Collapsed" />
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding IsOnline}" Value="True">
+                                                                <Setter Property="Visibility" Value="Visible" />
+                                                                <Setter Property="Fill" Value="#22C55E" />
+                                                            </DataTrigger>
+                                                            <DataTrigger Binding="{Binding IsAway}" Value="True">
+                                                                <Setter Property="Visibility" Value="Visible" />
+                                                                <Setter Property="Fill" Value="#F59E0B" />
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </Ellipse.Style>
+                                            </Ellipse>
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
                                 <DataGridTextColumn Width="*"
                                     Header="{Binding [admin.users.column.username], Source={x:Static services:LocalizationService.Instance}}"
                                     Binding="{Binding Username}" />
@@ -207,6 +261,10 @@
                                         AutomationProperties.AutomationId="AdminSaveUserButton"
                                         Content="{Binding [admin.users.save], Source={x:Static services:LocalizationService.Instance}}"
                                         Command="{Binding SaveUserCommand}" />
+                                <Button Padding="12,4" Margin="6,0,0,0"
+                                        AutomationProperties.AutomationId="AdminDeleteUserButton"
+                                        Content="{Binding [admin.users.delete], Source={x:Static services:LocalizationService.Instance}}"
+                                        IsEnabled="{Binding HasSelectedUserRow}" Click="OnDeleteUserClick" />
                             </StackPanel>
                         </StackPanel>
                     </Grid>

@@ -44,6 +44,8 @@ public sealed class SettingsService
                     // Нормализация значений, которые могли быть повреждены вручную.
                     if (loaded.Language is not ("auto" or "ru" or "en")) loaded.Language = "auto";
                     if (loaded.ClientCleanupRetentionDays <= 0) loaded.ClientCleanupRetentionDays = 30;
+                    if (double.IsNaN(loaded.GroupsPaneWidth) || loaded.GroupsPaneWidth < 180 || loaded.GroupsPaneWidth > 600)
+                        loaded.GroupsPaneWidth = 270;
                     Current = loaded;
                 }
             }

@@ -64,4 +64,15 @@ public partial class AdminWindow : Window
         if (dialog.ShowDialog(this) == true)
             _vm.UpdateFilePath = dialog.FileName;
     }
+
+    /// <summary>Удалить выбранного пользователя после подтверждения.</summary>
+    private async void OnDeleteUserClick(object sender, RoutedEventArgs e)
+    {
+        if (_vm.SelectedUserRow is not { } target) return;
+        var confirm = MessageBox.Show(this,
+            LocalizationService.T("admin.users.delete_confirm", target.Username),
+            LocalizationService.T("admin.title"),
+            MessageBoxButton.YesNo, MessageBoxImage.Warning);
+        if (confirm == MessageBoxResult.Yes) await _vm.DeleteSelectedUserAsync();
+    }
 }

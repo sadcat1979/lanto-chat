@@ -53,6 +53,7 @@ public static class WsMessageTypes
     public const string SessionDisconnected = "session_disconnected";
     public const string SessionTerminated = "session_terminated";
     public const string UserUpdated = "user_updated";
+    public const string UserDeleted = "user_deleted";
     public const string CleanupCommand = "cleanup_command";
     public const string CleanupConfigUpdate = "cleanup_config_update";
     public const string Error = "error";
@@ -66,6 +67,8 @@ public static class SystemEvents
     public const string UserLeft = "user_left";
     public const string MemberAdded = "member_added";
     public const string MemberRemoved = "member_removed";
+    public const string UserConnected = "user_connected";
+    public const string UserDisconnected = "user_disconnected";
 }
 
 /// <summary>Ключи ошибок API. Сервер возвращает ключ, клиент локализует его у себя.</summary>
@@ -82,6 +85,7 @@ public static class ErrorKeys
     public const string UsernameTaken = "user.username_taken";
     public const string UsernameInvalid = "user.username_invalid";
     public const string PasswordTooShort = "user.password_too_short";
+    public const string CannotDeleteFirstAdmin = "user.cannot_delete_first_admin";
     public const string GroupNotFound = "group.not_found";
     public const string GroupCannotLeaveSystem = "group.cannot_leave_system";
     public const string GroupCannotDeleteSystem = "group.cannot_delete_system";

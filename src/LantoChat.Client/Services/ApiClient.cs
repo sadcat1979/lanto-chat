@@ -87,6 +87,15 @@ public sealed class ApiClient : IDisposable
         SendAsync<RegistrationStatusResponse>(HttpMethod.Put, "/api/admin/settings/registration",
             new RegistrationSettingRequest { Enabled = enabled }, ct);
 
+    /// <summary>Состояние системных оповещений о входе/выходе в общем чате.</summary>
+    public Task<GeneralNotificationsStatusResponse> GetGeneralNotificationsAsync(CancellationToken ct = default) =>
+        SendAsync<GeneralNotificationsStatusResponse>(HttpMethod.Get, "/api/admin/settings/general-notifications", null, ct);
+
+    /// <summary>Включить/выключить системные оповещения в общем чате.</summary>
+    public Task<GeneralNotificationsStatusResponse> SetGeneralNotificationsAsync(bool enabled, CancellationToken ct = default) =>
+        SendAsync<GeneralNotificationsStatusResponse>(HttpMethod.Put, "/api/admin/settings/general-notifications",
+            new GeneralNotificationsSettingRequest { Enabled = enabled }, ct);
+
     /// <summary>Создать пользователя (POST /api/admin/users).</summary>
     public Task<UserDto> CreateAdminUserAsync(AdminCreateUserRequest request, CancellationToken ct = default) =>
         SendAsync<UserDto>(HttpMethod.Post, "/api/admin/users", request, ct);
@@ -94,6 +103,10 @@ public sealed class ApiClient : IDisposable
     /// <summary>Изменить данные пользователя: логин, имя, пароль, роль (PUT /api/admin/users/{id}).</summary>
     public Task<UserDto> UpdateAdminUserAsync(long userId, AdminUpdateUserRequest request, CancellationToken ct = default) =>
         SendAsync<UserDto>(HttpMethod.Put, $"/api/admin/users/{userId}", request, ct);
+
+    /// <summary>Удалить пользователя (нельзя удалить только первого администратора).</summary>
+    public Task DeleteAdminUserAsync(long userId, CancellationToken ct = default) =>
+        SendNoContentAsync(HttpMethod.Delete, $"/api/admin/users/{userId}", null, ct);
 
     // ---------- Пользователи ----------
 
@@ -114,6 +127,31 @@ public sealed class ApiClient : IDisposable
     /// <summary>Сменить собственный пароль (PUT /api/users/me/password).</summary>
     public Task<UserDto> ChangePasswordAsync(ChangePasswordRequest request, CancellationToken ct = default) =>
         SendAsync<UserDto>(HttpMethod.Put, "/api/users/me/password", request, ct);
+
+    /// <summary>Выбрать крупный эмодзи-аватар.</summary>
+    public Task<UserDto> SetAvatarEmojiAsync(string emoji, CancellationToken ct = default) =>
+        SendAsync<UserDto>(HttpMethod.Put, "/api/users/me/avatar/emoji", new AvatarEmojiRequest { Emoji = emoji }, ct);
+
+    /// <summary>Загрузить фото-аватар (уменьшенное PNG в base64).</summary>
+    public Task<UserDto> SetAvatarPhotoAsync(string dataBase64, string contentType = "image/png", CancellationToken ct = default) =>
+        SendAsync<UserDto>(HttpMethod.Put, "/api/users/me/avatar/photo",
+            new AvatarPhotoRequest { DataBase64 = dataBase64, ContentType = contentType }, ct);
+
+    /// <summary>Удалить аватар (фото и эмодзи).</summary>
+    public Task<UserDto> DeleteAvatarAsync(CancellationToken ct = default) =>
+        SendAsync<UserDto>(HttpMethod.Delete, "/api/users/me/avatar", null, ct);
+
+    /// <summary>Скачать фото-аватар пользователя.</summary>
+    public async Task<byte[]> GetUserAvatarAsync(long userId, CancellationToken ct = default)
+    {
+        using var response = await SendCoreAsync(HttpMethod.Get, $"/api/users/{userId}/avatar", null, ct).ConfigureAwait(false);
+        if (!response.IsSuccessStatusCode)
+        {
+            var text = await response.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
+            throw ToException(text, (int)response.StatusCode);
+        }
+        return await response.Content.ReadAsByteArrayAsync(ct).ConfigureAwait(false);
+    }
 
     /// <summary>Профиль пользователя по идентификатору.</summary>
     public Task<UserProfileDto> GetUserProfileAsync(long userId, CancellationToken ct = default) =>

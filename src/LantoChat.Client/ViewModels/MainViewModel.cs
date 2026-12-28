@@ -649,6 +649,21 @@ public sealed partial class MainViewModel : ObservableObject
         }
     }
 
+    /// <summary>Пользователь удалён администратором — убрать его из участников и обновить списки.</summary>
+    private void ApplyUserDeleted(long userId)
+    {
+        foreach (var message in Messages.Where(m => m.UserId == userId))
+            message.MarkAuthorDeleted();
+        var member = Members.FirstOrDefault(m => m.Id == userId);
+        if (member is not null)
+        {
+            Members.Remove(member);
+            OnPropertyChanged(nameof(HasMembers));
+        }
+        if (SelectedGroup is not null) _ = LoadMembersAsync(SelectedGroup.Id);
+        _ = LoadGroupsAsync();
+    }
+
     /// <summary>
     /// Изменить текст собственного сообщения: REST-запрос к серверу.
     /// Остальные сессии и участники получат событие message_edited.
@@ -801,6 +816,14 @@ public sealed partial class MainViewModel : ObservableObject
                     {
                         var updatedUser = updatedUserEl.Deserialize<UserDto>(JsonDefaults.Options);
                         if (updatedUser is not null) Post(() => ApplyUserUpdated(updatedUser));
+                    }
+                    break;
+
+                case WsMessageTypes.UserDeleted:
+                    if (root.TryGetProperty("userId", out var deletedUserEl))
+                    {
+                        var deletedUserId = deletedUserEl.GetInt64();
+                        Post(() => ApplyUserDeleted(deletedUserId));
                     }
                     break;
 

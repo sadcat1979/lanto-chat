@@ -179,6 +179,9 @@
   <data name="main.chats_count" xml:space="preserve">
     <value>Chats: {0}</value>
   </data>
+  <data name="main.groups_resize" xml:space="preserve">
+    <value>Drag to resize the groups pane</value>
+  </data>
 
   <!-- Chat system events -->
   <data name="system.group_created" xml:space="preserve">
@@ -195,6 +198,12 @@
   </data>
   <data name="system.member_removed" xml:space="preserve">
     <value>{0} was removed from the chat</value>
+  </data>
+  <data name="system.user_connected" xml:space="preserve">
+    <value>{0} connected</value>
+  </data>
+  <data name="system.user_disconnected" xml:space="preserve">
+    <value>{0} disconnected (offline)</value>
   </data>
   <data name="system.unknown" xml:space="preserve">
     <value>System event</value>
@@ -271,6 +280,9 @@
   </data>
   <data name="error.user.password_too_short" xml:space="preserve">
     <value>Password must be at least 6 characters long</value>
+  </data>
+  <data name="error.user.cannot_delete_first_admin" xml:space="preserve">
+    <value>The first administrator user cannot be deleted</value>
   </data>
   <data name="error.group.not_found" xml:space="preserve">
     <value>Chat not found</value>
@@ -536,6 +548,36 @@
   <data name="profile.terminate.error" xml:space="preserve">
     <value>Failed to terminate session</value>
   </data>
+  <data name="profile.phone.mobile" xml:space="preserve">
+    <value>Mobile</value>
+  </data>
+  <data name="profile.phone.work" xml:space="preserve">
+    <value>Work</value>
+  </data>
+  <data name="profile.phone.mobile_value" xml:space="preserve">
+    <value>Mobile: {0}</value>
+  </data>
+  <data name="profile.phone.work_value" xml:space="preserve">
+    <value>Work: {0}</value>
+  </data>
+  <data name="profile.avatar.photo" xml:space="preserve">
+    <value>Photo</value>
+  </data>
+  <data name="profile.avatar.emoji" xml:space="preserve">
+    <value>Emoji</value>
+  </data>
+  <data name="profile.avatar.remove" xml:space="preserve">
+    <value>Remove</value>
+  </data>
+  <data name="profile.avatar.saved" xml:space="preserve">
+    <value>Avatar updated</value>
+  </data>
+  <data name="profile.avatar.removed" xml:space="preserve">
+    <value>Avatar removed</value>
+  </data>
+  <data name="profile.avatar.error" xml:space="preserve">
+    <value>Could not update avatar</value>
+  </data>
   <data name="profile.edit.title" xml:space="preserve">
     <value>Edit your details</value>
   </data>
@@ -739,6 +781,24 @@
   </data>
   <data name="admin.users.password_hint" xml:space="preserve">
     <value>Empty — keep current password. Changing the password signs the user out of all sessions.</value>
+  </data>
+  <data name="admin.users.delete" xml:space="preserve">
+    <value>Delete user</value>
+  </data>
+  <data name="admin.users.delete_confirm" xml:space="preserve">
+    <value>Delete user {0}? Their messages will remain in history without an author.</value>
+  </data>
+  <data name="admin.users.deleted" xml:space="preserve">
+    <value>User {0} deleted</value>
+  </data>
+  <data name="admin.users.general_notifications" xml:space="preserve">
+    <value>System notifications in the general chat (connected / disconnected)</value>
+  </data>
+  <data name="admin.users.general_notifications_on" xml:space="preserve">
+    <value>General chat system notifications enabled</value>
+  </data>
+  <data name="admin.users.general_notifications_off" xml:space="preserve">
+    <value>General chat system notifications disabled</value>
   </data>
   <data name="admin.users.is_admin" xml:space="preserve">
     <value>Administrator</value>
