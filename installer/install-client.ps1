@@ -80,15 +80,36 @@ foreach ($cls in @("*\shell\LantoChatSend", "directory\shell\LantoChatSend")) {
 Write-Host "  зарегистрировано: Software\Classes\*\shell\LantoChatSend и directory\shell\LantoChatSend"
 
 # Старые пункты от предыдущих версий (любые ключи LantoChat* в ветках меню, кроме канонического).
-foreach ($base in @("*\shell", "directory\shell", "*\shellex\ContextMenuHandlers", "directory\shellex\ContextMenuHandlers")) {
-    $path = "HKCU:\Software\Classes\" + $base
-    if (-not (Test-Path $path)) { continue }
-    foreach ($name in (Get-ChildItem $path -ErrorAction SilentlyContinue | Select-Object -ExpandProperty PSChildName)) {
-        if ($name -like "LantoChat*" -and $name -ne "LantoChatSend") {
-            Remove-Item -Recurse -Force (Join-Path $path $name) -ErrorAction SilentlyContinue
-            Write-Host ("  удалён старый пункт: " + $base + "\" + $name)
+# ВАЖНО: читаем через Microsoft.Win32.Registry. Пути вида HKCU:\Software\Classes\*\shell
+# заставляют PowerShell-провайдер воспринимать "*" как wildcard и перебирать все
+# тысячи ключей Classes — установка выглядит зависшей. Здесь "*" — литеральный ключ.
+Write-Host "== Очистка старых пунктов контекстного меню =="
+$classes = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey("Software\Classes")
+if ($null -ne $classes) {
+    foreach ($rootName in @("*", "directory")) {
+        # Writable-открытие обязательно: DeleteSubKeyTree требует доступ на запись.
+        $root = $classes.OpenSubKey($rootName, $true)
+        if ($null -eq $root) { continue }
+        foreach ($parentPath in @("shell", "shellex\ContextMenuHandlers")) {
+            $parent = $root.OpenSubKey($parentPath)
+            if ($null -eq $parent) { continue }
+            $isShell = ($parentPath -eq "shell")
+            $toRemove = @($parent.GetSubKeyNames() |
+                Where-Object { $_ -like "LantoChat*" -and (-not $isShell -or $_ -ne "LantoChatSend") })
+            $parent.Close()
+            foreach ($name in $toRemove) {
+                $keyPath = $parentPath + "\" + $name
+                try {
+                    $root.DeleteSubKeyTree($keyPath, $false)
+                    Write-Host ("  удалён старый пункт: HKCU:\Software\Classes\" + $rootName + "\" + $keyPath)
+                } catch {
+                    Write-Host ("  не удалось удалить " + $rootName + "\" + $keyPath + ": " + $_.Exception.Message)
+                }
+            }
         }
+        $root.Close()
     }
+    $classes.Close()
 }
 
 # Modern-меню Windows 11: sparse-пакет LantoChatShellMenu (IExplorerCommand).

@@ -1,6 +1,6 @@
 ; Инсталлятор сервера LantoChat: файлы + Windows-служба LantoChatServer (Automatic).
 ; Сборка: installer\build-installer.ps1 (ISCC.exe). Требует прав администратора.
-#define MyAppVersion "1.0.2"
+#define MyAppVersion "1.0.3"
 #define MyAppName "LantoChat Server"
 #define MyAppExeName "LantoChat.Server.exe"
 
@@ -46,7 +46,8 @@ begin
   if CurStep = ssPostInstall then begin
     Params := '-NoProfile -ExecutionPolicy Bypass -File "' + ExpandConstant('{app}\install-server.ps1')
       + '" -SkipCopy -InstallDir "' + ExpandConstant('{app}') + '"';
-    if not Exec('powershell.exe', Params, '', SW_SHOW, ewWaitUntilTerminated, ResultCode) then
+    // SW_HIDE: окно PowerShell при штатной установке не показываем; ошибки видны в диалогах ниже.
+    if not Exec('powershell.exe', Params, '', SW_HIDE, ewWaitUntilTerminated, ResultCode) then
       MsgBox('Не удалось запустить установку службы LantoChatServer.'#13#10#13#10
         'Запустите вручную:'#13#10 + ExpandConstant('{app}\install-server.ps1'), mbError, MB_OK)
     else if ResultCode <> 0 then begin

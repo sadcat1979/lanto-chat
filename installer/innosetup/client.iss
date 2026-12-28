@@ -1,7 +1,7 @@
 ; Инсталлятор клиента LantoChat: файлы, ярлыки, контекстное меню Explorer и
 ; sparse-пакет Windows 11. Пользовательская установка без прав администратора.
 ; Сборка: installer\build-installer.ps1 (ISCC.exe).
-#define MyAppVersion "1.0.2"
+#define MyAppVersion "1.0.3"
 #define MyAppName "LantoChat"
 #define MyAppExeName "LantoChat.Client.exe"
 
@@ -45,7 +45,8 @@ var
 begin
   if CurStep = ssPostInstall then begin
     Params := '-NoProfile -ExecutionPolicy Bypass -File "' + ExpandConstant('{app}\install-client.ps1') + '" -SkipCopy';
-    if not Exec('powershell.exe', Params, '', SW_SHOW, ewWaitUntilTerminated, ResultCode) then
+    // SW_HIDE: окно PowerShell при штатной установке не показываем; ошибки видны в диалогах ниже.
+    if not Exec('powershell.exe', Params, '', SW_HIDE, ewWaitUntilTerminated, ResultCode) then
       MsgBox('Не удалось завершить настройку клиента.'#13#10#13#10
         'Запустите вручную:'#13#10 + ExpandConstant('{app}\install-client.ps1'), mbError, MB_OK)
     else if ResultCode <> 0 then

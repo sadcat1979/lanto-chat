@@ -16,6 +16,22 @@ param(
 $ErrorActionPreference = "Continue"
 $serviceName = "LantoChatServer"
 
+# При тихой деинсталляции/обновлении (Inno Setup передаёт /SILENT старому unins000.exe)
+# не показываем скрытый вопрос о резервной копии и не удаляем data/logs.
+function Test-SilentUninstall {
+    try {
+        $current = Get-CimInstance Win32_Process -Filter ("ProcessId=" + $PID) -ErrorAction Stop
+        for ($depth = 0; $depth -lt 5 -and $null -ne $current; $depth++) {
+            $cmd = [string]$current.CommandLine
+            if ($cmd -match '(^|\s)/(SILENT|VERYSILENT)(\s|$)') { return $true }
+            if (-not $current.ParentProcessId) { break }
+            $current = Get-CimInstance Win32_Process -Filter ("ProcessId=" + $current.ParentProcessId) -ErrorAction SilentlyContinue
+        }
+    } catch { }
+    return $false
+}
+$silentUninstall = Test-SilentUninstall
+
 function Test-Admin {
     $id = [Security.Principal.WindowsIdentity]::GetCurrent()
     $principal = New-Object Security.Principal.WindowsPrincipal($id)
@@ -65,7 +81,7 @@ Start-Sleep -Milliseconds 500
 
 # --- Резервная копия данных (предложение) ---
 $dataDir = Join-Path $InstallDir "data"
-if ((Test-Path $dataDir) -and -not $NoBackup) {
+if ((Test-Path $dataDir) -and -not $NoBackup -and -not $silentUninstall) {
     $doBackup = $Backup
     if (-not $Backup) {
         Add-Type -AssemblyName System.Windows.Forms
@@ -114,7 +130,11 @@ foreach ($path in @($lnk, $programsMenu)) {
 }
 
 # --- Каталог установки ---
-if (-not $SkipDelete) {
+if ($SkipDelete -and $silentUninstall) {
+    # Тихая деинсталляция/обновление через Inno Setup: program-файлы удалит инсталлятор,
+    # а накопленные data и logs сохраняем (иначе обновление стирает базу и вложения).
+    Write-Host ("  тихая деинсталляция/обновление: данные и журналы сохраняются в " + $InstallDir)
+} elseif (-not $SkipDelete) {
     if (Test-Path $InstallDir) {
         Remove-Item -Recurse -Force $InstallDir -ErrorAction SilentlyContinue
         if (Test-Path $InstallDir) {

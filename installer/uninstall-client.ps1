@@ -15,6 +15,24 @@ param(
     [switch]$NoBackup
 )
 $ErrorActionPreference = "Continue"
+
+# Inno Setup при обновлении/тихой деинсталляции запускает старый unins000.exe с /SILENT
+# и [UninstallRun] вызывает этот скрипт. В таком режиме нельзя показывать скрытый
+# вопрос о резервной копии (инсталлятор будет выглядеть зависшим).
+function Test-SilentUninstall {
+    try {
+        $current = Get-CimInstance Win32_Process -Filter ("ProcessId=" + $PID) -ErrorAction Stop
+        for ($depth = 0; $depth -lt 5 -and $null -ne $current; $depth++) {
+            $cmd = [string]$current.CommandLine
+            if ($cmd -match '(^|\s)/(SILENT|VERYSILENT)(\s|$)') { return $true }
+            if (-not $current.ParentProcessId) { break }
+            $current = Get-CimInstance Win32_Process -Filter ("ProcessId=" + $current.ParentProcessId) -ErrorAction SilentlyContinue
+        }
+    } catch { }
+    return $false
+}
+$silentUninstall = Test-SilentUninstall
+
 $programs = Join-Path $env:LOCALAPPDATA "Programs\LantoChat"
 $clientDir = Join-Path $programs "client"
 $updaterDir = Join-Path $env:LOCALAPPDATA "LantoChat\updater"
@@ -34,7 +52,7 @@ $existing = @($dataDirs | Where-Object { Test-Path $_ })
 $downloads = Join-Path ([Environment]::GetFolderPath("UserProfile")) "Downloads\LantoChat"
 if (Test-Path $downloads) { $existing += $downloads }
 
-if ($existing.Count -gt 0 -and -not $NoBackup -and -not $PurgeData) {
+if ($existing.Count -gt 0 -and -not $NoBackup -and -not $PurgeData -and -not $silentUninstall) {
     $doBackup = $Backup
     if (-not $Backup) {
         Add-Type -AssemblyName System.Windows.Forms
