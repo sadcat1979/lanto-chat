@@ -16,22 +16,15 @@
             <ColumnDefinition x:Name="GroupsColumn" Width="270" MinWidth="180" MaxWidth="600" />
             <ColumnDefinition Width="Auto" />
             <ColumnDefinition Width="*" />
-            <ColumnDefinition Width="260" />
+            <ColumnDefinition Width="Auto" />
+            <ColumnDefinition x:Name="RightPanelColumn" Width="260" MinWidth="180" MaxWidth="600" />
         </Grid.ColumnDefinitions>
 
         <!-- Левая панель: пользователь, список чатов, выход -->
         <DockPanel Grid.Column="0" Background="#F3F4F6">
-            <Grid DockPanel.Dock="Top" Margin="14,12,14,8">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="Auto" />
-                </Grid.ColumnDefinitions>
-                <StackPanel>
-                    <TextBlock Text="{Binding UserDisplayName}" FontSize="15" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
-                    <TextBlock Text="{Binding ConnectionText}" FontSize="11" Foreground="#6B7280" Margin="0,2,0,0" />
-                </StackPanel>
+            <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="14,12,14,8">
                 <!-- Открыть окна профиля (сессии, очистка), настроек и админ-панели -->
-                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Top">
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Top">
                     <Button Width="30" Height="28" Padding="0"
                             AutomationProperties.AutomationId="OpenProfileButton"
                             AutomationProperties.Name="{Binding [profile.open], Source={x:Static services:LocalizationService.Instance}}"
@@ -55,7 +48,7 @@
                         <TextBlock Text="&#xE7EF;" FontFamily="Segoe MDL2 Assets" FontSize="15" Foreground="#374151" />
                     </Button>
                 </StackPanel>
-            </Grid>
+            </StackPanel>
 
             <Border DockPanel.Dock="Bottom" BorderBrush="#E5E7EB" BorderThickness="0,1,0,0" Padding="10">
                 <Button Width="32" Height="28" Padding="0" HorizontalAlignment="Left"
@@ -117,10 +110,28 @@
             </Grid.RowDefinitions>
 
             <Border Grid.Row="0" Padding="16,10" BorderBrush="#E5E7EB" BorderThickness="0,0,0,1">
-                <StackPanel>
-                    <TextBlock Text="{Binding SelectedGroupTitle}" FontSize="16" FontWeight="SemiBold" />
-                    <TextBlock Text="{Binding SelectedGroupOnline}" FontSize="11" Foreground="#6B7280" />
-                </StackPanel>
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel>
+                        <TextBlock Text="{Binding SelectedGroupTitle}" FontSize="16" FontWeight="SemiBold" />
+                        <TextBlock Text="{Binding SelectedGroupOnline}" FontSize="11" Foreground="#6B7280" />
+                    </StackPanel>
+                    <!-- Открыть/закрыть правую панель участников/профиля -->
+                    <Button Grid.Column="1" Width="34" Height="28" Padding="0" VerticalAlignment="Top"
+                            AutomationProperties.AutomationId="RightPanelToggleButton"
+                            AutomationProperties.Name="{Binding [main.toggle_right_panel], Source={x:Static services:LocalizationService.Instance}}"
+                            ToolTip="{Binding [main.toggle_right_panel], Source={x:Static services:LocalizationService.Instance}}"
+                            Click="OnToggleRightPanelClick">
+                        <Grid Width="18" Height="14">
+                            <Border BorderBrush="#374151" BorderThickness="1.4" CornerRadius="2" />
+                            <Border Width="6" HorizontalAlignment="Right" Margin="0,1.4,1.4,1.4"
+                                    Background="#374151" CornerRadius="0,1,1,0" />
+                        </Grid>
+                    </Button>
+                </Grid>
             </Border>
 
             <Grid Grid.Row="1">
@@ -362,8 +373,17 @@
             </Popup>
         </Grid>
 
+        <!-- Подвижный разделитель между чатом и правой панелью -->
+        <GridSplitter x:Name="RightSplitter" Grid.Column="3" Width="5" HorizontalAlignment="Stretch"
+                      VerticalAlignment="Stretch" Background="#E5E7EB" Cursor="SizeWE"
+                      ResizeDirection="Columns" ResizeBehavior="PreviousAndNext"
+                      AutomationProperties.AutomationId="RightSplitter"
+                      ToolTip="{Binding [main.right_resize], Source={x:Static services:LocalizationService.Instance}}"
+                      DragCompleted="OnRightSplitterDragCompleted" />
+
         <!-- Правая панель: участники группы или профиль собеседника приватного чата -->
-        <Border Grid.Column="3" Background="#F9FAFB" BorderBrush="#E5E7EB" BorderThickness="1,0,0,0">
+        <Border x:Name="RightPanel" Grid.Column="4" Background="#F9FAFB"
+                BorderBrush="#E5E7EB" BorderThickness="1,0,0,0">
             <Grid>
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto" />
@@ -422,7 +442,6 @@
                                                 <TextBlock Text="{Binding DisplayName}" FontSize="12" Foreground="#1F2937"
                                                            Margin="5,0,0,0" TextTrimming="CharacterEllipsis" MaxWidth="160" />
                                             </StackPanel>
-                                            <TextBlock Text="{Binding PresenceText}" FontSize="10" Foreground="#6B7280" Margin="0,2,0,0" />
                                         </StackPanel>
                                     </StackPanel>
                                 </Border>
@@ -451,14 +470,30 @@
                                        HorizontalAlignment="Center" VerticalAlignment="Center"
                                        Visibility="{Binding ShowAvatarEmoji, Converter={StaticResource BoolToVis}}" />
                         </Grid>
-                        <TextBlock Text="{Binding DisplayName}" FontSize="17" FontWeight="SemiBold"
-                                   TextAlignment="Center" TextWrapping="Wrap" />
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                            <Ellipse Width="9" Height="9" VerticalAlignment="Center" Margin="0,1,6,0"
+                                     Visibility="{Binding ShowPresenceDot, Converter={StaticResource BoolToVis}}">
+                                <Ellipse.Style>
+                                    <Style TargetType="Ellipse">
+                                        <Setter Property="Fill" Value="#9CA3AF" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding IsOnline}" Value="True">
+                                                <Setter Property="Fill" Value="#22C55E" />
+                                            </DataTrigger>
+                                            <DataTrigger Binding="{Binding IsAway}" Value="True">
+                                                <Setter Property="Fill" Value="#F59E0B" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Ellipse.Style>
+                            </Ellipse>
+                            <TextBlock Text="{Binding DisplayName}" FontSize="17" FontWeight="SemiBold"
+                                       TextAlignment="Center" TextWrapping="Wrap" />
+                        </StackPanel>
                         <TextBlock Text="{Binding Username}" FontSize="12" Foreground="#6B7280"
                                    TextAlignment="Center" Margin="0,3,0,0" />
                         <TextBlock Text="{Binding RoleText}" FontSize="12" Foreground="#4B5563"
                                    TextAlignment="Center" Margin="0,8,0,0" />
-                        <TextBlock Text="{Binding PresenceText}" FontSize="12" Foreground="#4B5563"
-                                   TextAlignment="Center" Margin="0,2,0,0" />
                         <TextBlock Text="{Binding MobilePhoneLine}" FontSize="12" Foreground="#374151"
                                    TextAlignment="Center" TextWrapping="Wrap" Margin="0,10,0,0"
                                    Visibility="{Binding HasMobilePhone, Converter={StaticResource BoolToVis}}" />

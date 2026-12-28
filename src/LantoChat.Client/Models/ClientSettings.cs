@@ -32,4 +32,10 @@ public sealed class ClientSettings
 
     /// <summary>Ширина панели групп/чатов в главном окне, px.</summary>
     public double GroupsPaneWidth { get; set; } = 270;
+
+    /// <summary>Ширина правой панели участников/профиля, px.</summary>
+    public double RightPanelWidth { get; set; } = 260;
+
+    /// <summary>Показывать ли правую панель участников/профиля.</summary>
+    public bool RightPanelOpen { get; set; } = true;
 }

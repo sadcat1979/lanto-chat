@@ -46,6 +46,8 @@ public sealed class SettingsService
                     if (loaded.ClientCleanupRetentionDays <= 0) loaded.ClientCleanupRetentionDays = 30;
                     if (double.IsNaN(loaded.GroupsPaneWidth) || loaded.GroupsPaneWidth < 180 || loaded.GroupsPaneWidth > 600)
                         loaded.GroupsPaneWidth = 270;
+                    if (double.IsNaN(loaded.RightPanelWidth) || loaded.RightPanelWidth < 180 || loaded.RightPanelWidth > 600)
+                        loaded.RightPanelWidth = 260;
                     Current = loaded;
                 }
             }

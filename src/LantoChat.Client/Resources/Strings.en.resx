@@ -188,6 +188,12 @@
   <data name="main.groups_resize" xml:space="preserve">
     <value>Drag to resize the groups pane</value>
   </data>
+  <data name="main.right_resize" xml:space="preserve">
+    <value>Drag to resize the right panel</value>
+  </data>
+  <data name="main.toggle_right_panel" xml:space="preserve">
+    <value>Show or hide the right panel</value>
+  </data>
 
   <!-- Chat system events -->
   <data name="system.group_created" xml:space="preserve">

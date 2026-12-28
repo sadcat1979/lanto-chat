@@ -26,6 +26,7 @@ public partial class MainWindow : Window
         var width = SettingsService.Instance.Current.GroupsPaneWidth;
         if (width >= 180 && width <= 600)
             GroupsColumn.Width = new GridLength(width, GridUnitType.Pixel);
+        ApplyRightPanel(SettingsService.Instance.Current.RightPanelOpen);
         DataContextChanged += OnDataContextChanged;
     }
 
@@ -36,6 +37,47 @@ public partial class MainWindow : Window
         var settings = SettingsService.Instance.Current;
         if (Math.Abs(settings.GroupsPaneWidth - width) < 0.5) return;
         settings.GroupsPaneWidth = width;
+        _ = SettingsService.Instance.SaveAsync(settings);
+    }
+
+    /// <summary>Показать/скрыть правую панель и запомнить состояние.</summary>
+    private void OnToggleRightPanelClick(object sender, RoutedEventArgs e)
+    {
+        var settings = SettingsService.Instance.Current;
+        settings.RightPanelOpen = !settings.RightPanelOpen;
+        ApplyRightPanel(settings.RightPanelOpen);
+        _ = SettingsService.Instance.SaveAsync(settings);
+    }
+
+    /// <summary>Применить состояние правой панели; при открытии восстановить сохранённую ширину.</summary>
+    private void ApplyRightPanel(bool open)
+    {
+        if (open)
+        {
+            var width = Math.Clamp(SettingsService.Instance.Current.RightPanelWidth, 180, 600);
+            RightPanelColumn.MinWidth = 180;
+            RightPanelColumn.MaxWidth = 600;
+            RightPanelColumn.Width = new GridLength(width, GridUnitType.Pixel);
+            RightPanel.Visibility = Visibility.Visible;
+            RightSplitter.Visibility = Visibility.Visible;
+        }
+        else
+        {
+            RightPanelColumn.MinWidth = 0;
+            RightPanelColumn.MaxWidth = 0;
+            RightPanelColumn.Width = new GridLength(0);
+            RightPanel.Visibility = Visibility.Collapsed;
+            RightSplitter.Visibility = Visibility.Collapsed;
+        }
+    }
+
+    /// <summary>Запомнить новую ширину правой панели в settings.json.</summary>
+    private void OnRightSplitterDragCompleted(object sender, DragCompletedEventArgs e)
+    {
+        var width = Math.Clamp(RightPanelColumn.ActualWidth, 180, 600);
+        var settings = SettingsService.Instance.Current;
+        if (Math.Abs(settings.RightPanelWidth - width) < 0.5) return;
+        settings.RightPanelWidth = width;
         _ = SettingsService.Instance.SaveAsync(settings);
     }
 

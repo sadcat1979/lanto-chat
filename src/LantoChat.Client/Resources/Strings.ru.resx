@@ -188,6 +188,12 @@
   <data name="main.groups_resize" xml:space="preserve">
     <value>Потяните, чтобы изменить ширину панели групп</value>
   </data>
+  <data name="main.right_resize" xml:space="preserve">
+    <value>Потяните, чтобы изменить ширину правой панели</value>
+  </data>
+  <data name="main.toggle_right_panel" xml:space="preserve">
+    <value>Показать или скрыть правую панель</value>
+  </data>
 
   <!-- Системные события чатов -->
   <data name="system.group_created" xml:space="preserve">
