@@ -1,4 +1,5 @@
 using System.Collections.Specialized;
+using System.ComponentModel;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
@@ -20,6 +21,7 @@ namespace LantoChat.Client;
 public partial class MainWindow : Window
 {
     private INotifyCollectionChanged? _messages;
+    private MainViewModel? _viewModel;
     private bool _loadingOlderMessages;
 
     public MainWindow()
@@ -110,14 +112,34 @@ public partial class MainWindow : Window
     private void OnDataContextChanged(object sender, DependencyPropertyChangedEventArgs e)
     {
         if (_messages is not null) _messages.CollectionChanged -= OnMessagesChanged;
-        _messages = (DataContext as MainViewModel)?.Messages;
+        if (_viewModel is not null) _viewModel.PropertyChanged -= OnViewModelPropertyChanged;
+        _viewModel = DataContext as MainViewModel;
+        _messages = _viewModel?.Messages;
         if (_messages is not null) _messages.CollectionChanged += OnMessagesChanged;
+        if (_viewModel is not null) _viewModel.PropertyChanged += OnViewModelPropertyChanged;
     }
 
-    /// <summary>При добавлении сообщения прокручиваем ленту вниз.</summary>
+    /// <summary>После замены коллекции сообщений подписаться на неё и прокрутить ленту вниз.</summary>
+    private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName != nameof(MainViewModel.Messages)) return;
+        if (_messages is not null) _messages.CollectionChanged -= OnMessagesChanged;
+        _messages = _viewModel?.Messages;
+        if (_messages is not null) _messages.CollectionChanged += OnMessagesChanged;
+        Dispatcher.BeginInvoke(new Action(() =>
+        {
+            MessagesList.UpdateLayout();
+            if (MessagesList.Items.Count > 0)
+                MessagesList.ScrollIntoView(MessagesList.Items[MessagesList.Items.Count - 1]);
+        }), DispatcherPriority.ContextIdle);
+    }
+
+    /// <summary>При добавлении нового сообщения в конец прокручиваем ленту вниз.</summary>
     private void OnMessagesChanged(object? sender, NotifyCollectionChangedEventArgs e)
     {
         if (e.Action != NotifyCollectionChangedAction.Add || MessagesList.Items.Count == 0) return;
+        // Подгрузка старых сообщений вставляет их в начало — прокрутку сохраняет OnMessagesScrollChanged.
+        if (e.NewStartingIndex < 0 || e.NewStartingIndex + (e.NewItems?.Count ?? 1) < MessagesList.Items.Count) return;
         MessagesList.ScrollIntoView(MessagesList.Items[MessagesList.Items.Count - 1]);
     }
 
@@ -146,8 +168,8 @@ public partial class MainWindow : Window
             vm.RequestUserProfile(partner.Id);
     }
 
-    /// <summary>Клик по участнику группы в правой панели — открыть приватный чат с ним.</summary>
-    private void OnMemberLeftClick(object sender, MouseButtonEventArgs e)
+    /// <summary>Клик или Enter/Space по участнику группы в правой панели — открыть приватный чат с ним.</summary>
+    private void OnMemberClick(object sender, RoutedEventArgs e)
     {
         if (DataContext is not MainViewModel vm) return;
         if (sender is not FrameworkElement { Tag: MemberItemViewModel member }) return;

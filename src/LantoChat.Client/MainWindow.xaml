@@ -152,9 +152,8 @@
                 <ListBox x:Name="MessagesList" ItemsSource="{Binding Messages}"
                          BorderThickness="0" Background="#FFFFFF"
                          ContextMenuOpening="OnMessagesContextMenuOpening"
-                         ScrollViewer.CanContentScroll="True"
-                         VirtualizingPanel.IsVirtualizing="True"
-                         VirtualizingPanel.VirtualizationMode="Recycling"
+                         ScrollViewer.CanContentScroll="False"
+                         VirtualizingPanel.IsVirtualizing="False"
                          ScrollViewer.HorizontalScrollBarVisibility="Disabled">
                     <ListBox.ItemContainerStyle>
                         <Style TargetType="ListBoxItem">
@@ -410,9 +409,11 @@
                     <ItemsControl ItemsSource="{Binding Members}" Margin="10,0,10,10">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate DataType="{x:Type vm:MemberItemViewModel}">
-                                <Border Background="Transparent" CornerRadius="6" Padding="6,5" Margin="0,0,0,2"
+                                <Button Background="Transparent" BorderThickness="0" Padding="6,5" Margin="0,0,0,2"
+                                        HorizontalContentAlignment="Stretch" VerticalContentAlignment="Center"
                                         Cursor="Hand" ToolTip="{Binding Tooltip}" Tag="{Binding}"
-                                        MouseLeftButtonUp="OnMemberLeftClick"
+                                        AutomationProperties.Name="{Binding DisplayName}"
+                                        Click="OnMemberClick"
                                         MouseRightButtonUp="OnMemberRightClick">
                                     <StackPanel Orientation="Horizontal">
                                         <Grid Width="32" Height="32" Margin="0,0,8,0" VerticalAlignment="Center">
@@ -454,7 +455,7 @@
                                             </StackPanel>
                                         </StackPanel>
                                     </StackPanel>
-                                </Border>
+                                </Button>
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>

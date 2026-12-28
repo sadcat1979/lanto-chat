@@ -91,8 +91,26 @@ public sealed partial class MainViewModel : ObservableObject
     /// <summary>Показывать список участников в шапке.</summary>
     public bool HasMembers => Members.Count > 0;
 
-    /// <summary>Сообщения выбранного чата в хронологическом порядке.</summary>
-    public ObservableCollection<MessageItemViewModel> Messages { get; } = new();
+    private ObservableCollection<MessageItemViewModel> _messages = new();
+
+    /// <summary>
+    /// Сообщения выбранного чата. При загрузке новой страницы истории коллекция заменяется целиком:
+    /// так ListBox гарантированно пересоздаёт контейнеры и не оставляет строки предыдущего чата.
+    /// </summary>
+    public ObservableCollection<MessageItemViewModel> Messages
+    {
+        get => _messages;
+        private set
+        {
+            if (ReferenceEquals(_messages, value)) return;
+            _messages.CollectionChanged -= OnMessagesChanged;
+            _messages = value;
+            _messages.CollectionChanged += OnMessagesChanged;
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(HasMessages));
+            OnPropertyChanged(nameof(IsEmptyChat));
+        }
+    }
 
     [ObservableProperty]
     private GroupItemViewModel? _selectedGroup;
@@ -454,21 +472,21 @@ public sealed partial class MainViewModel : ObservableObject
             Post(() =>
             {
                 if (SelectedGroup?.Id != group.Id) return;
-                if (reset) Messages.Clear();
 
                 var items = history.Messages.Select(m => NewMessageItem(m)).ToList();
                 if (reset)
                 {
-                    foreach (var item in items) Messages.Add(item);
+                    Messages = new ObservableCollection<MessageItemViewModel>(items);
+                    HasMore = history.HasMore;
+                    _ = MarkVisibleReadAsync(group.Id);
                 }
                 else
                 {
                     for (var i = items.Count - 1; i >= 0; i--) Messages.Insert(0, items[i]);
+                    HasMore = history.HasMore;
+                    _ = MarkVisibleReadAsync(group.Id);
                 }
-                HasMore = history.HasMore;
             });
-
-            await MarkVisibleReadAsync(group.Id).ConfigureAwait(false);
         }
         catch (ApiException ex)
         {
