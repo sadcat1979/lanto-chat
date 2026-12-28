@@ -67,6 +67,10 @@ public partial class App : Application
             return;
         }
 
+        // Первый экземпляр запущен из контекстного меню с --send: запомним файлы
+        // до входа/готовности главного окна, чтобы затем показать выбор получателя.
+        _pendingExternalPaths.AddRange(ParseSendArgs(e.Args));
+
         // Основной экземпляр слушает pipe: показать окно и/или принять файлы из меню Explorer.
         SingleInstance.Listen(_instanceId, OnExternalCommand);
 
@@ -157,8 +161,8 @@ public partial class App : Application
     {
         RestoreWindow(owner);
         var picker = new RecipientPickerWindow(vm, paths) { Owner = owner };
-        if (picker.ShowDialog() == true && picker.ChosenGroup is not null)
-            _ = vm.SendFilesToGroupAsync(picker.ChosenGroup, paths);
+        if (picker.ShowDialog() == true && picker.ChosenRecipient is not null)
+            _ = vm.SendFilesToRecipientAsync(picker.ChosenRecipient, paths);
     }
 
     /// <summary>Зарегистрировать пункт меню Explorer и перезаписывать его подпись при смене языка.</summary>
@@ -167,24 +171,15 @@ public partial class App : Application
         var exe = Environment.ProcessPath;
         if (string.IsNullOrEmpty(exe)) return;
 
-        void Update()
+        async Task UpdateAsync()
         {
-            if (SettingsService.Instance.Current.ShellMenuEnabled)
-            {
-                ShellContextMenu.Register(exe, LocalizationService.T("shell.send_to"));
-            }
-            else
-            {
-                ShellContextMenu.Unregister();
-            }
-            // Мусор от предыдущих версий убираем при любом состоянии пункта меню.
-            ShellContextMenu.CleanupLegacy();
+            await ShellContextMenu.ApplyAsync(exe,
+                SettingsService.Instance.Current.ShellMenuEnabled,
+                LocalizationService.T("shell.send_to")).ConfigureAwait(false);
         }
 
-        Update();
-        // Modern-часть (Windows 11): привести sparse-пакет в соответствие с настройкой в фоне.
-        _ = ShellContextMenu.SyncModernAsync(exe, SettingsService.Instance.Current.ShellMenuEnabled);
-        LocalizationService.Instance.LanguageChanged += (_, _) => Update();
+        _ = UpdateAsync();
+        LocalizationService.Instance.LanguageChanged += (_, _) => _ = UpdateAsync();
     }
 
     /// <summary>Открытое окно настроек (создаётся один раз, повторные запросы — поверх).</summary>

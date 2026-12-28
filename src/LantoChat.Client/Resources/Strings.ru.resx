@@ -90,6 +90,9 @@
   <data name="login.title" xml:space="preserve">
     <value>Вход в LantoChat</value>
   </data>
+  <data name="login.version" xml:space="preserve">
+    <value>Версия</value>
+  </data>
   <data name="login.server" xml:space="preserve">
     <value>Сервер</value>
   </data>
@@ -690,10 +693,16 @@
     <value>Кому отправить:</value>
   </data>
   <data name="send.pick.search" xml:space="preserve">
-    <value>Поиск чата</value>
+    <value>Поиск пользователя или группы</value>
   </data>
   <data name="send.pick.empty" xml:space="preserve">
-    <value>Чаты не найдены</value>
+    <value>Получатели не найдены</value>
+  </data>
+  <data name="send.pick.group" xml:space="preserve">
+    <value>Группа</value>
+  </data>
+  <data name="send.pick.user" xml:space="preserve">
+    <value>Пользователь · {0}</value>
   </data>
   <data name="send.pick.send" xml:space="preserve">
     <value>Отправить</value>

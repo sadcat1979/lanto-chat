@@ -178,7 +178,7 @@ public sealed partial class MainViewModel : ObservableObject
 
     // ---------- Вычисляемые свойства для XAML ----------
 
-    public string Title => $"{Loc["app.title"]} — {UserDisplayName}";
+    public string Title => $"{Loc["app.title"]} {MachineInfoProvider.ClientVersion} — {UserDisplayName}";
 
     public string ConnectionText => Loc[IsConnected ? "main.connected" : "main.disconnected"];
 
@@ -254,27 +254,43 @@ public sealed partial class MainViewModel : ObservableObject
     /// <summary>Открыть приватный чат с пользователем; история берётся с сервера.</summary>
     public async Task OpenPrivateChatWithAsync(long partnerId)
     {
-        if (partnerId == _auth.UserId) return;
+        await OpenPrivateChatAndSelectAsync(partnerId).ConfigureAwait(false);
+    }
+
+    /// <summary>Открыть приватный чат и дождаться, пока он станет выбранным (для отправки файлов).</summary>
+    private async Task<bool> OpenPrivateChatAndSelectAsync(long partnerId)
+    {
+        if (partnerId == _auth.UserId) return false;
         ErrorMessage = "";
         try
         {
             var opened = await _api.OpenPrivateChatAsync(partnerId).ConfigureAwait(false);
             var groups = await _api.GetGroupsAsync().ConfigureAwait(false);
+            var done = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
             Post(() =>
             {
-                MergeGroups(groups);
-                var vm = Groups.FirstOrDefault(g => g.Id == opened.Id);
-                if (vm is null)
+                try
                 {
-                    vm = new GroupItemViewModel(opened);
-                    Groups.Add(vm);
-                    MarkPrivateHeader();
+                    MergeGroups(groups);
+                    var vm = Groups.FirstOrDefault(g => g.Id == opened.Id);
+                    if (vm is null)
+                    {
+                        vm = new GroupItemViewModel(opened);
+                        Groups.Add(vm);
+                        MarkPrivateHeader();
+                    }
+                    SelectedGroup = vm;
+                    done.TrySetResult(true);
                 }
-                SelectedGroup = vm;
+                catch
+                {
+                    done.TrySetResult(false);
+                }
             });
+            return await done.Task.ConfigureAwait(false);
         }
-        catch (ApiException ex) { SetError(ex.LocalizedMessage); }
-        catch (Exception) { SetError(LocalizationService.TE(ErrorKeys.InternalError)); }
+        catch (ApiException ex) { SetError(ex.LocalizedMessage); return false; }
+        catch (Exception) { SetError(LocalizationService.TE(ErrorKeys.InternalError)); return false; }
     }
 
     /// <summary>Закрыть приватный чат в левом списке (история на сервере сохраняется).</summary>
@@ -347,6 +363,33 @@ public sealed partial class MainViewModel : ObservableObject
     {
         if (SelectedGroup?.Id != group.Id) SelectedGroup = group;
         await SendFilesAsync(paths).ConfigureAwait(false);
+    }
+
+    /// <summary>Текущий пользователь (для исключения себя из списка получателей).</summary>
+    public long CurrentUserId => _auth.UserId;
+
+    /// <summary>Все пользователи сервера для выбора адресата отправки файлов.</summary>
+    public async Task<List<UserDto>> GetRecipientUsersAsync()
+    {
+        try { return await _api.GetUsersAsync().ConfigureAwait(false); }
+        catch { return new List<UserDto>(); }
+    }
+
+    /// <summary>Отправить файлы выбранному получателю: в существующую группу или в приват пользователю.</summary>
+    public async Task SendFilesToRecipientAsync(RecipientItemViewModel recipient, IReadOnlyList<string> paths)
+    {
+        if (recipient.IsUser)
+        {
+            // Продолжение должно вернуться в UI-поток: SendFilesAsync меняет коллекцию сообщений.
+            if (!await OpenPrivateChatAndSelectAsync(recipient.Id)) return;
+        }
+        else
+        {
+            var group = Groups.FirstOrDefault(g => g.Id == recipient.Id);
+            if (group is null) return;
+            if (SelectedGroup?.Id != group.Id) SelectedGroup = group;
+        }
+        await SendFilesAsync(paths);
     }
 
     /// <summary>Загрузить участников чата с их присутствием (для индикаторов и тултипов в шапке).</summary>

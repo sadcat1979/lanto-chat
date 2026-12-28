@@ -37,12 +37,20 @@ public static class ShellContextMenu
     {
         @"Software\Classes\*\shell",
         @"Software\Classes\directory\shell",
+        @"Software\Classes\AllFilesystemObjects\shell",
+        @"Software\Classes\Folder\shell",
+        @"Software\Classes\Drive\shell",
         @"Software\Classes\*\shellex\ContextMenuHandlers",
         @"Software\Classes\directory\shellex\ContextMenuHandlers",
+        @"Software\Classes\AllFilesystemObjects\shellex\ContextMenuHandlers",
     };
 
-    /// <summary>Создать/обновить пункт меню: подпись, иконка и команда запуска с --send "%1".</summary>
-    public static void Register(string exePath, string verb)
+    /// <summary>
+    /// Создать/обновить пункт меню: подпись, иконка и команда запуска с --send "%1".
+    /// hiddenFromClassic добавляет LegacyDisable: ключ остаётся источником данных для modern-меню
+    /// Windows 11, но не показывается вторым пунктом в классическом/дополнительном меню.
+    /// </summary>
+    public static void Register(string exePath, string verb, bool hiddenFromClassic = false)
     {
         if (string.IsNullOrWhiteSpace(exePath) || string.IsNullOrWhiteSpace(verb)) return;
 
@@ -54,6 +62,8 @@ public static class ShellContextMenu
                 if (key is null) continue;
                 key.SetValue("MUIVerb", verb);
                 key.SetValue("Icon", "\"" + exePath + "\"");
+                if (hiddenFromClassic) key.SetValue("LegacyDisable", "");
+                else key.DeleteValue("LegacyDisable", throwOnMissingValue: false);
                 using var command = key.CreateSubKey("command");
                 command?.SetValue("", "\"" + exePath + "\" --send \"%1\"");
             }
@@ -99,7 +109,7 @@ public static class ShellContextMenu
     /// в ветках контекстного меню, кроме канонического LantoChatSend (и его обработчиков).
     /// Возвращает число удалённых ключей.
     /// </summary>
-    public static int CleanupLegacy()
+    public static int CleanupLegacy(bool includeCanonical = false)
     {
         var removed = 0;
         foreach (var rootPath in LegacyRoots)
@@ -111,11 +121,11 @@ public static class ShellContextMenu
 
                 foreach (var name in root.GetSubKeyNames())
                 {
-                    if (!name.StartsWith("LantoChat", StringComparison.OrdinalIgnoreCase)) continue;
+                    if (!LooksLikeLantoChatVerb(root, name)) continue;
                     // Канонический классический пункт — не мусор.
                     var isCanonical = string.Equals(name, VerbKeyName, StringComparison.OrdinalIgnoreCase)
                         && !rootPath.EndsWith("ContextMenuHandlers", StringComparison.OrdinalIgnoreCase);
-                    if (isCanonical) continue;
+                    if (isCanonical && !includeCanonical) continue;
 
                     try
                     {
@@ -134,6 +144,61 @@ public static class ShellContextMenu
             }
         }
         return removed;
+    }
+
+    /// <summary>Ключ меню относится к LantoChat по имени или по подписи/команде.</summary>
+    private static bool LooksLikeLantoChatVerb(RegistryKey parent, string name)
+    {
+        if (name.StartsWith("LantoChat", StringComparison.OrdinalIgnoreCase)) return true;
+        try
+        {
+            using var key = parent.OpenSubKey(name);
+            if (key is null) return false;
+            foreach (var valueName in new[] { "", "MUIVerb", "Icon" })
+                if (key.GetValue(valueName) is string text
+                    && text.Contains("LantoChat", StringComparison.OrdinalIgnoreCase))
+                    return true;
+            using var command = key.OpenSubKey("command");
+            return command?.GetValue("") is string cmd
+                && cmd.Contains("LantoChat", StringComparison.OrdinalIgnoreCase);
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// Применить пункт меню для текущей ОС: Windows 11 — modern-пакет (классический ключ
+    /// скрыт через LegacyDisable и служит только метаданными), Windows 10 — классический пункт.
+    /// При отключении / недоступности modern-части все старые пункты LantoChat удаляются.
+    /// </summary>
+    public static async Task ApplyAsync(string exePath, bool enabled, string verb)
+    {
+        if (!enabled)
+        {
+            Unregister();
+            CleanupLegacy(includeCanonical: true);
+            await SyncModernAsync(exePath, false).ConfigureAwait(false);
+            return;
+        }
+
+        if (OperatingSystem.IsWindowsVersionAtLeast(10, 0, 22000))
+        {
+            Register(exePath, verb, hiddenFromClassic: true);
+            CleanupLegacy();
+            var modernInstalled = await IsModernInstalledAsync().ConfigureAwait(false);
+            if (!modernInstalled)
+                modernInstalled = await InstallModernAsync(exePath).ConfigureAwait(false);
+            if (!modernInstalled)
+                Register(exePath, verb, hiddenFromClassic: false); // fallback: обычный пункт Win10-стиля
+        }
+        else
+        {
+            Register(exePath, verb, hiddenFromClassic: false);
+            CleanupLegacy();
+            await SyncModernAsync(exePath, false).ConfigureAwait(false);
+        }
     }
 
     /// <summary>Путь к файлу sparse-пакета рядом с exe клиента (null — файла нет).</summary>

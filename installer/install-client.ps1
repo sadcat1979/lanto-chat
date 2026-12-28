@@ -86,7 +86,7 @@ Write-Host "  зарегистрировано: Software\Classes\*\shell\LantoCh
 Write-Host "== Очистка старых пунктов контекстного меню =="
 $classes = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey("Software\Classes")
 if ($null -ne $classes) {
-    foreach ($rootName in @("*", "directory")) {
+    foreach ($rootName in @("*", "directory", "AllFilesystemObjects", "Folder", "Drive")) {
         # Writable-открытие обязательно: DeleteSubKeyTree требует доступ на запись.
         $root = $classes.OpenSubKey($rootName, $true)
         if ($null -eq $root) { continue }
@@ -114,7 +114,9 @@ if ($null -ne $classes) {
 
 # Modern-меню Windows 11: sparse-пакет LantoChatShellMenu (IExplorerCommand).
 $shellPkg = Join-Path $clientDir "LantoChat.Shell.msix"
-if (Test-Path $shellPkg) {
+$isWin11 = ([Environment]::OSVersion.Version.Build -ge 22000)
+$modernInstalled = $false
+if ($isWin11 -and (Test-Path $shellPkg)) {
     Write-Host "== Пункт меню Windows 11 (sparse-пакет) =="
     Get-AppxPackage -Name "LantoChatShellMenu" -ErrorAction SilentlyContinue | Remove-AppxPackage -ErrorAction SilentlyContinue
     $installed = $false
@@ -133,9 +135,27 @@ if (Test-Path $shellPkg) {
         }
     }
     if ($installed) {
+        $modernInstalled = $true
         Write-Host "  установлен LantoChatShellMenu (пункт виден в меню Windows 11)"
     } else {
         Write-Host "  ВНИМАНИЕ: пакет не установлен (сертификат не доверен). В Windows 11 пункт будет только в «Показать дополнительные параметры»."
+    }
+} else {
+    # Windows 10 использует классический пункт; modern-пакет там не нужен.
+    Get-AppxPackage -Name "LantoChatShellMenu" -ErrorAction SilentlyContinue | Remove-AppxPackage -ErrorAction SilentlyContinue
+    if (-not $isWin11) { Write-Host "  Windows 10: используется классический пункт меню" }
+}
+
+# На Windows 11 modern-пункт заменяет классический: тот же ключ остаётся метаданными
+# для ShellExt, но скрыт из старого меню через LegacyDisable. На Windows 10 — наоборот.
+foreach ($cls in @("*\shell\LantoChatSend", "directory\shell\LantoChatSend")) {
+    $key = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey("Software\Classes\" + $cls, $true)
+    if ($null -eq $key) { continue }
+    try {
+        if ($isWin11 -and $modernInstalled) { $key.SetValue("LegacyDisable", "") }
+        else { $key.DeleteValue("LegacyDisable", $false) }
+    } finally {
+        $key.Close()
     }
 }
 

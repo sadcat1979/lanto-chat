@@ -1,6 +1,6 @@
 <Project>
   <PropertyGroup>
     <!-- Единая версия сборок. При выпуске обновляется вместе с installer/innosetup/*.iss. -->
-    <Version>1.0.10</Version>
+    <Version>1.0.11</Version>
   </PropertyGroup>
 </Project>

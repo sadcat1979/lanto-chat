@@ -122,7 +122,7 @@ Write-Host "== Контекстное меню Explorer =="
 # как зависание). Здесь "*" - литеральный ключ класса файлов.
 $classes = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey("Software\Classes")
 if ($null -ne $classes) {
-    foreach ($rootName in @("*", "directory")) {
+    foreach ($rootName in @("*", "directory", "AllFilesystemObjects", "Folder", "Drive")) {
         # Writable-открытие обязательно: DeleteSubKeyTree требует доступ на запись.
         $root = $classes.OpenSubKey($rootName, $true)
         if ($null -eq $root) { continue }

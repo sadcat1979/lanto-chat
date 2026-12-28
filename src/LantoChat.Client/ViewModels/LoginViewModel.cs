@@ -80,7 +80,8 @@ public sealed partial class LoginViewModel : ObservableObject
         }
         catch
         {
-            RegistrationEnabled = true;
+            // Сервер недоступен — достоверно разрешить регистрацию нельзя, поле имени скрыто.
+            RegistrationEnabled = false;
         }
     }
 
@@ -92,9 +93,16 @@ public sealed partial class LoginViewModel : ObservableObject
         ? LocalizationService.T("language.ru")
         : LocalizationService.T("language.en");
 
+    /// <summary>Версия клиента на форме входа (вместо подзаголовка «Вход в LantoChat»).</summary>
+    public string VersionText => LocalizationService.T("login.version") + " " + MachineInfoProvider.ClientVersion;
+
     partial void OnIsBusyChanged(bool value) => OnPropertyChanged(nameof(IsNotBusy));
 
-    private void OnLanguageChanged(object? sender, EventArgs e) => OnPropertyChanged(nameof(LanguageSwitchText));
+    private void OnLanguageChanged(object? sender, EventArgs e)
+    {
+        OnPropertyChanged(nameof(LanguageSwitchText));
+        OnPropertyChanged(nameof(VersionText));
+    }
 
     [RelayCommand]
     private Task SignInAsync() => SubmitAsync(register: false);
