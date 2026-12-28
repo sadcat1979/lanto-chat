@@ -32,6 +32,7 @@ public static class DtoMapper
         Name = row.IsSystem ? null : row.Name,
         SystemKey = row.SystemKey,
         IsSystem = row.IsSystem,
+        IsPrivate = row.IsPrivate,
         MemberCount = memberCount
     };
 
@@ -52,6 +53,7 @@ public static class DtoMapper
         Name = row.IsSystem ? null : row.Name,
         SystemKey = row.SystemKey,
         IsSystem = row.IsSystem,
+        IsPrivate = row.IsPrivate,
         MemberCount = row.MemberCount,
         OnlineCount = row.OnlineCount,
         LastMessageAt = row.LastMessageAt,

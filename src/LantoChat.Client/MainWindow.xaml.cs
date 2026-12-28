@@ -6,6 +6,7 @@ using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
+using System.Windows.Threading;
 using CommunityToolkit.Mvvm.Input;
 using LantoChat.Client.Services;
 using LantoChat.Client.ViewModels;
@@ -19,6 +20,7 @@ namespace LantoChat.Client;
 public partial class MainWindow : Window
 {
     private INotifyCollectionChanged? _messages;
+    private bool _loadingOlderMessages;
 
     public MainWindow()
     {
@@ -27,7 +29,31 @@ public partial class MainWindow : Window
         if (width >= 180 && width <= 600)
             GroupsColumn.Width = new GridLength(width, GridUnitType.Pixel);
         ApplyRightPanel(SettingsService.Instance.Current.RightPanelOpen);
+        MessagesList.AddHandler(ScrollViewer.ScrollChangedEvent, new ScrollChangedEventHandler(OnMessagesScrollChanged));
         DataContextChanged += OnDataContextChanged;
+    }
+
+    /// <summary>При прокрутке диалога вверх догрузить предыдущую страницу истории, сохранив позицию.</summary>
+    private async void OnMessagesScrollChanged(object sender, ScrollChangedEventArgs e)
+    {
+        if (_loadingOlderMessages || e.OriginalSource is not ScrollViewer scroll) return;
+        if (e.ExtentHeightChange != 0 || e.VerticalChange >= 0 || scroll.VerticalOffset > 1) return;
+        if (DataContext is not MainViewModel vm || !vm.ShowLoadMore || vm.IsLoadingHistory) return;
+
+        _loadingOlderMessages = true;
+        var oldExtent = e.ExtentHeight;
+        var oldOffset = scroll.VerticalOffset;
+        try
+        {
+            await vm.LoadOlderMessagesAsync();
+            await Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ContextIdle);
+            var added = scroll.ExtentHeight - oldExtent;
+            if (added > 0) scroll.ScrollToVerticalOffset(oldOffset + added);
+        }
+        finally
+        {
+            _loadingOlderMessages = false;
+        }
     }
 
     /// <summary>Запомнить новую ширину панели групп в settings.json.</summary>
@@ -118,6 +144,15 @@ public partial class MainWindow : Window
     {
         if (DataContext is MainViewModel vm && vm.PrivatePartner is { } partner)
             vm.RequestUserProfile(partner.Id);
+    }
+
+    /// <summary>Клик по участнику группы в правой панели — открыть приватный чат с ним.</summary>
+    private void OnMemberLeftClick(object sender, MouseButtonEventArgs e)
+    {
+        if (DataContext is not MainViewModel vm) return;
+        if (sender is not FrameworkElement { Tag: MemberItemViewModel member }) return;
+        _ = vm.OpenPrivateChatWithAsync(member.Id);
+        e.Handled = true;
     }
 
     /// <summary>

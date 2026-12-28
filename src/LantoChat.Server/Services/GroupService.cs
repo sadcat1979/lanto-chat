@@ -1,6 +1,7 @@
 using LantoChat.Server.Storage;
 using LantoChat.Server.WebSockets;
 using LantoChat.Shared;
+using Microsoft.Data.Sqlite;
 
 namespace LantoChat.Server.Services;
 
@@ -89,6 +90,18 @@ public sealed class GroupService
         {
             var dto = DtoMapper.ToDto(row);
             var memberIds = await _groups.GetMemberIdsAsync(row.Id, ct);
+            if (dto.IsPrivate)
+            {
+                var partnerId = memberIds.FirstOrDefault(id => id != userId);
+                if (partnerId != 0)
+                {
+                    var partner = await _users.GetByIdAsync(partnerId, ct);
+                    dto.PrivatePartnerId = partnerId;
+                    dto.PrivatePartnerName = string.IsNullOrEmpty(partner?.DisplayName)
+                        ? partner?.Username
+                        : partner!.DisplayName;
+                }
+            }
             dto.OnlineCount = memberIds.Count(online.Contains);
             dto.UnreadCount = unread.GetValueOrDefault(row.Id);
             result.Add(dto);
@@ -122,7 +135,9 @@ public sealed class GroupService
     /// <summary>Вступить в группу (повторное вступление безопасно).</summary>
     public async Task<string?> JoinAsync(long groupId, long userId, CancellationToken ct = default)
     {
-        if (await _groups.GetByIdAsync(groupId, ct) is null) return ErrorKeys.GroupNotFound;
+        var group = await _groups.GetByIdAsync(groupId, ct);
+        if (group is null) return ErrorKeys.GroupNotFound;
+        if (group.IsPrivate) return ErrorKeys.Forbidden;
         var added = await _groups.AddMemberAsync(groupId, userId, TimeUtil.NowIso(), ct);
         if (added)
         {
@@ -139,6 +154,7 @@ public sealed class GroupService
         var group = await _groups.GetByIdAsync(groupId, ct);
         if (group is null) return ErrorKeys.GroupNotFound;
         if (group.IsSystem) return ErrorKeys.GroupCannotLeaveSystem;
+        if (group.IsPrivate) return ErrorKeys.Forbidden;
         if (!await _groups.IsMemberAsync(groupId, userId, ct)) return ErrorKeys.NotGroupMember;
 
         await _groups.RemoveMemberAsync(groupId, userId, ct);
@@ -155,6 +171,7 @@ public sealed class GroupService
         var group = await _groups.GetByIdAsync(groupId, ct);
         if (group is null) return ErrorKeys.GroupNotFound;
         if (group.IsSystem) return ErrorKeys.GroupCannotRenameSystem;
+        if (group.IsPrivate) return ErrorKeys.Forbidden;
 
         name = (name ?? "").Trim();
         if (name.Length == 0) return ErrorKeys.GroupNameRequired;
@@ -174,6 +191,7 @@ public sealed class GroupService
         var group = await _groups.GetByIdAsync(groupId, ct);
         if (group is null) return ErrorKeys.GroupNotFound;
         if (group.IsSystem) return ErrorKeys.GroupCannotDeleteSystem;
+        if (group.IsPrivate) return ErrorKeys.Forbidden;
         if (!isAdmin && group.CreatedBy != requesterId) return ErrorKeys.Forbidden;
 
         var memberIds = await _groups.GetMemberIdsAsync(groupId, ct);
@@ -205,7 +223,9 @@ public sealed class GroupService
     /// <summary>Добавить участника в группу (админ или участник группы).</summary>
     public async Task<string?> AddMemberAsync(long groupId, long userId, CancellationToken ct = default)
     {
-        if (await _groups.GetByIdAsync(groupId, ct) is null) return ErrorKeys.GroupNotFound;
+        var group = await _groups.GetByIdAsync(groupId, ct);
+        if (group is null) return ErrorKeys.GroupNotFound;
+        if (group.IsPrivate) return ErrorKeys.Forbidden;
         if (await _users.GetByIdAsync(userId, ct) is null) return ErrorKeys.UserNotFound;
         var added = await _groups.AddMemberAsync(groupId, userId, TimeUtil.NowIso(), ct);
         if (added)
@@ -223,12 +243,72 @@ public sealed class GroupService
         var group = await _groups.GetByIdAsync(groupId, ct);
         if (group is null) return ErrorKeys.GroupNotFound;
         if (group.IsSystem) return ErrorKeys.GroupCannotLeaveSystem;
+        if (group.IsPrivate) return ErrorKeys.Forbidden;
         if (!await _groups.IsMemberAsync(groupId, userId, ct)) return ErrorKeys.NotGroupMember;
 
         await _groups.RemoveMemberAsync(groupId, userId, ct);
         await NotifySystemEventAsync(groupId, userId, SystemEvents.MemberRemoved, ct);
         var remaining = await _groups.GetMemberIdsAsync(groupId, ct);
         await _sync.NotifyMembershipChangedAsync(groupId, "member_removed", remaining.Append(userId), userId).ConfigureAwait(false);
+        return null;
+    }
+
+    /// <summary>
+    /// Открыть приватный чат с пользователем (создать при первом обращении или вернуть существующий).
+    /// История сообщений хранится в общей группе-контейнере и доступна с любого устройства.
+    /// </summary>
+    public async Task<(GroupDto? Group, string? Error)> OpenPrivateAsync(long userId, long partnerId, CancellationToken ct = default)
+    {
+        if (userId == partnerId) return (null, ErrorKeys.ValidationFailed);
+        var partner = await _users.GetByIdAsync(partnerId, ct).ConfigureAwait(false);
+        if (partner is null) return (null, ErrorKeys.UserNotFound);
+
+        var low = Math.Min(userId, partnerId);
+        var high = Math.Max(userId, partnerId);
+        var existing = await _groups.GetPrivateByUsersAsync(low, high, ct).ConfigureAwait(false);
+        long groupId;
+        if (existing is null)
+        {
+            try
+            {
+                groupId = await _groups.CreatePrivateAsync(low, high, userId, TimeUtil.NowIso(), ct).ConfigureAwait(false);
+            }
+            catch (SqliteException ex) when (ex.SqliteErrorCode == 19)
+            {
+                existing = await _groups.GetPrivateByUsersAsync(low, high, ct).ConfigureAwait(false);
+                if (existing is null) throw;
+                groupId = existing.Id;
+            }
+        }
+        else
+        {
+            groupId = existing.Id;
+        }
+
+        // Повторное открытие возвращает диалог в левый список (история не удаляется и не очищается).
+        await _groups.SetPrivateHiddenAsync(userId, groupId, false, ct).ConfigureAwait(false);
+        var row = await _groups.GetByIdAsync(groupId, ct).ConfigureAwait(false);
+        var memberIds = await _groups.GetMemberIdsAsync(groupId, ct).ConfigureAwait(false);
+        var dto = DtoMapper.ToDto(row!, memberIds.Count);
+        dto.IsPrivate = true;
+        dto.PrivatePartnerId = partnerId;
+        dto.PrivatePartnerName = string.IsNullOrEmpty(partner.DisplayName) ? partner.Username : partner.DisplayName;
+        var online = await _sessions.GetOnlineUserIdsAsync(ct).ConfigureAwait(false);
+        dto.OnlineCount = memberIds.Count(online.Contains);
+        await _sync.NotifyMembershipChangedAsync(groupId, "private_opened",
+            new[] { userId, partnerId }, userId, dto).ConfigureAwait(false);
+        return (dto, null);
+    }
+
+    /// <summary>Закрыть приватный чат в списке пользователя (история и членство сохраняются).</summary>
+    public async Task<string?> ClosePrivateAsync(long userId, long groupId, CancellationToken ct = default)
+    {
+        var group = await _groups.GetByIdAsync(groupId, ct).ConfigureAwait(false);
+        if (group is null) return ErrorKeys.GroupNotFound;
+        if (!group.IsPrivate) return ErrorKeys.Forbidden;
+        if (!await _groups.IsMemberAsync(groupId, userId, ct).ConfigureAwait(false)) return ErrorKeys.NotGroupMember;
+        await _groups.SetPrivateHiddenAsync(userId, groupId, true, ct).ConfigureAwait(false);
+        await _sync.NotifyMembershipChangedAsync(groupId, "private_closed", new[] { userId }, userId).ConfigureAwait(false);
         return null;
     }
 }

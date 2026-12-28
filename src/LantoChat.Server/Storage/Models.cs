@@ -34,6 +34,7 @@ public sealed class GroupRow
     public string? Name { get; set; }
     public string? SystemKey { get; set; }
     public bool IsSystem { get; set; }
+    public bool IsPrivate { get; set; }
     public long? CreatedBy { get; set; }
     public string CreatedAt { get; set; } = "";
 }
@@ -45,6 +46,7 @@ public sealed class GroupListRow
     public string? Name { get; set; }
     public string? SystemKey { get; set; }
     public bool IsSystem { get; set; }
+    public bool IsPrivate { get; set; }
     public int MemberCount { get; set; }
     public int OnlineCount { get; set; }
     public string? LastMessageAt { get; set; }

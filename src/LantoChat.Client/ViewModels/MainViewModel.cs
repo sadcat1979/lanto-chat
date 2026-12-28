@@ -166,7 +166,7 @@ public sealed partial class MainViewModel : ObservableObject
 
     public string SelectedGroupTitle => SelectedGroup?.DisplayName ?? Loc["main.select_chat"];
 
-    public string SelectedGroupOnline => SelectedGroup?.OnlineText ?? "";
+    public string SelectedGroupOnline => SelectedGroup is { IsPrivate: true } ? "" : SelectedGroup?.OnlineText ?? "";
 
     public bool HasSelectedGroup => SelectedGroup is not null;
 
@@ -175,7 +175,7 @@ public sealed partial class MainViewModel : ObservableObject
     {
         get
         {
-            if (SelectedGroup is null || SelectedGroup.IsSystem || Members.Count != 2) return null;
+            if (SelectedGroup is not { IsPrivate: true } || Members.Count == 0) return null;
             return Members.FirstOrDefault(m => m.Id != _auth.UserId) ?? Members.FirstOrDefault();
         }
     }
@@ -231,6 +231,58 @@ public sealed partial class MainViewModel : ObservableObject
         OnPropertyChanged(nameof(ShowPrivateProfilePanel));
         OnPropertyChanged(nameof(ShowNoChatPanel));
         OnPropertyChanged(nameof(RightPanelTitle));
+    }
+
+    /// <summary>Открыть приватный чат с пользователем; история берётся с сервера.</summary>
+    public async Task OpenPrivateChatWithAsync(long partnerId)
+    {
+        if (partnerId == _auth.UserId) return;
+        ErrorMessage = "";
+        try
+        {
+            var opened = await _api.OpenPrivateChatAsync(partnerId).ConfigureAwait(false);
+            var groups = await _api.GetGroupsAsync().ConfigureAwait(false);
+            Post(() =>
+            {
+                MergeGroups(groups);
+                var vm = Groups.FirstOrDefault(g => g.Id == opened.Id);
+                if (vm is null)
+                {
+                    vm = new GroupItemViewModel(opened);
+                    Groups.Add(vm);
+                    MarkPrivateHeader();
+                }
+                SelectedGroup = vm;
+            });
+        }
+        catch (ApiException ex) { SetError(ex.LocalizedMessage); }
+        catch (Exception) { SetError(LocalizationService.TE(ErrorKeys.InternalError)); }
+    }
+
+    /// <summary>Закрыть приватный чат в левом списке (история на сервере сохраняется).</summary>
+    [RelayCommand]
+    private async Task ClosePrivateChatAsync(GroupItemViewModel? group)
+    {
+        if (group is null || !group.IsPrivate) return;
+        ErrorMessage = "";
+        try
+        {
+            await _api.ClosePrivateChatAsync(group.Id).ConfigureAwait(false);
+            await LoadGroupsAsync().ConfigureAwait(false);
+        }
+        catch (ApiException ex) { SetError(ex.LocalizedMessage); }
+        catch (Exception) { SetError(LocalizationService.TE(ErrorKeys.InternalError)); }
+    }
+
+    /// <summary>Показать заголовок «Приватные чаты» только один раз — перед первым приватным чатом.</summary>
+    private void MarkPrivateHeader()
+    {
+        var headerShown = false;
+        foreach (var group in Groups)
+        {
+            group.ShowPrivateHeader = group.IsPrivate && !headerShown;
+            if (group.IsPrivate) headerShown = true;
+        }
     }
 
     /// <summary>Загрузить фото-аватар участника для правой панели (с простым кэшем по версии).</summary>
@@ -377,6 +429,8 @@ public sealed partial class MainViewModel : ObservableObject
             HasMore = false;
         }
 
+        MarkPrivateHeader();
+
         // Заголовок выбранного чата связан с SelectedGroup-объектом, а не с его свойствами:
         // после обновления OnlineText уведомляем привязки заголовка.
         OnPropertyChanged(nameof(SelectedGroupTitle));
@@ -426,8 +480,11 @@ public sealed partial class MainViewModel : ObservableObject
         }
     }
 
+    /// <summary>Подгрузить предыдущую страницу истории (вызывается при прокрутке вверх).</summary>
+    public Task LoadOlderMessagesAsync() => LoadHistoryAsync(reset: false);
+
     [RelayCommand]
-    private Task LoadMoreAsync() => LoadHistoryAsync(reset: false);
+    private Task LoadMoreAsync() => LoadOlderMessagesAsync();
 
     /// <summary>Отметить все видимые входящие сообщения чата прочитанными (ack read).</summary>
     private async Task MarkVisibleReadAsync(long groupId)

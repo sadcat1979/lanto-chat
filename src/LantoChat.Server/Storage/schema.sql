@@ -27,8 +27,27 @@ CREATE TABLE IF NOT EXISTS groups (
     name TEXT,                       -- NULL для системной группы: имя берётся из локализации по system_key
     system_key TEXT UNIQUE,          -- 'general' для системной группы
     is_system INTEGER NOT NULL DEFAULT 0,
+    is_private INTEGER NOT NULL DEFAULT 0,
     created_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
     created_at TEXT NOT NULL
+);
+
+-- Приватные диалоги: контейнером сообщений остаётся группа (groups.is_private = 1).
+CREATE TABLE IF NOT EXISTS private_chats (
+    group_id INTEGER PRIMARY KEY REFERENCES groups(id) ON DELETE CASCADE,
+    user_low INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    user_high INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    created_at TEXT NOT NULL,
+    UNIQUE (user_low, user_high)
+);
+
+-- Скрытие приватного диалога в списке конкретного пользователя (история при этом сохраняется).
+CREATE TABLE IF NOT EXISTS user_private_state (
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    group_id INTEGER NOT NULL REFERENCES groups(id) ON DELETE CASCADE,
+    hidden INTEGER NOT NULL DEFAULT 0,
+    updated_at TEXT NOT NULL,
+    PRIMARY KEY (user_id, group_id)
 );
 
 CREATE TABLE IF NOT EXISTS group_members (

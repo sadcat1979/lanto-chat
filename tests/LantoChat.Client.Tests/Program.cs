@@ -517,6 +517,54 @@ try
 catch (ApiException) { extraAdminDeleted = false; }
 Check("18. another administrator can be deleted", extraAdminDeleted);
 
+// 19. Приватные чаты: создаются по паре, история доступна с другого устройства,
+// закрытие скрывает только из списка и не удаляет переписку.
+using (var apiU2 = new ApiClient())
+{
+    apiU2.SetServer(baseUrl);
+    var loginU2 = await apiU2.LoginAsync(new LoginRequest { Username = regU.User.Username, Password = "newsecret123" });
+    apiU2.Token = loginU2.Token;
+
+    var privateChat = await apiA.OpenPrivateChatAsync(regU.User.Id);
+    Check("19. private chat opened by admin", privateChat.IsPrivate && privateChat.MemberCount == 2
+        && privateChat.PrivatePartnerId == regU.User.Id && privateChat.PrivatePartnerName == regU.User.DisplayName,
+        $"id={privateChat.Id} partner={privateChat.PrivatePartnerName}");
+
+    var privateFromU = await apiU2.OpenPrivateChatAsync(regA.User.Id);
+    Check("19. same private chat returned for both users", privateFromU.Id == privateChat.Id && privateFromU.IsPrivate);
+
+    var privateClientId = Guid.NewGuid().ToString("N");
+    await wsA.SendAsync(new
+    {
+        type = WsMessageTypes.SendMessage,
+        groupId = privateChat.Id,
+        text = "Приватное сообщение между устройствами",
+        clientMessageId = privateClientId
+    });
+    var privateHistory = await apiU2.GetHistoryAsync(privateChat.Id, null, 50);
+    for (var attempt = 0; attempt < 20 && privateHistory.Messages.All(m => m.Text != "Приватное сообщение между устройствами"); attempt++)
+    {
+        await Task.Delay(100);
+        privateHistory = await apiU2.GetHistoryAsync(privateChat.Id, null, 50);
+    }
+    Check("19. private message visible to the other user", privateHistory.Messages.Any(m =>
+        m.Text == "Приватное сообщение между устройствами" && m.UserId == regA.User.Id));
+
+    await apiA.ClosePrivateChatAsync(privateChat.Id);
+    Check("19. closed private chat hidden in own list",
+        (await apiA.GetGroupsAsync()).All(g => g.Id != privateChat.Id));
+    Check("19. closed private chat still visible to the other user",
+        (await apiU2.GetGroupsAsync()).Any(g => g.Id == privateChat.Id));
+
+    var reopened = await apiA.OpenPrivateChatAsync(regU.User.Id);
+    Check("19. reopening returns same private chat", reopened.Id == privateChat.Id);
+    Check("19. private chat visible again in list",
+        (await apiA.GetGroupsAsync()).Any(g => g.Id == privateChat.Id));
+    var historyAfterReopen = await apiA.GetHistoryAsync(reopened.Id, null, 50);
+    Check("19. history survives closing and reopening",
+        historyAfterReopen.Messages.Any(m => m.Text == "Приватное сообщение между устройствами"));
+}
+
 await wsA.StopAsync();
 await wsU.StopAsync();
 

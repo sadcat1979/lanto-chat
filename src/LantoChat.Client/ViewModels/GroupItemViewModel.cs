@@ -28,6 +28,19 @@ public sealed partial class GroupItemViewModel : ObservableObject
     private bool _isSystem;
 
     [ObservableProperty]
+    private bool _isPrivate;
+
+    [ObservableProperty]
+    private long? _privatePartnerId;
+
+    [ObservableProperty]
+    private string? _privatePartnerName;
+
+    /// <summary>Заголовок раздела «Приватные чаты» показывается только у первой строки приватных.</summary>
+    [ObservableProperty]
+    private bool _showPrivateHeader;
+
+    [ObservableProperty]
     private int _memberCount;
 
     [ObservableProperty]
@@ -41,6 +54,8 @@ public sealed partial class GroupItemViewModel : ObservableObject
     {
         get
         {
+            if (IsPrivate)
+                return string.IsNullOrWhiteSpace(PrivatePartnerName) ? Loc["main.private_chat"] : PrivatePartnerName!;
             if (IsSystem)
             {
                 if (string.Equals(SystemKey, "general", StringComparison.OrdinalIgnoreCase))
@@ -54,6 +69,9 @@ public sealed partial class GroupItemViewModel : ObservableObject
     /// <summary>Строка «онлайн: N/M».</summary>
     public string OnlineText => Loc.Format("group.online_format", OnlineCount, MemberCount);
 
+    /// <summary>Подпись под названием: для группы — онлайн, для приватного чата — «Приватный чат».</summary>
+    public string SecondaryText => IsPrivate ? Loc["main.private_chat"] : OnlineText;
+
     /// <summary>Есть ли непрочитанные сообщения (бейдж в списке чатов).</summary>
     public bool HasUnread => UnreadCount > 0;
 
@@ -63,6 +81,9 @@ public sealed partial class GroupItemViewModel : ObservableObject
         Name = dto.Name;
         SystemKey = dto.SystemKey;
         IsSystem = dto.IsSystem;
+        IsPrivate = dto.IsPrivate;
+        PrivatePartnerId = dto.PrivatePartnerId;
+        PrivatePartnerName = dto.PrivatePartnerName;
         MemberCount = dto.MemberCount;
         OnlineCount = dto.OnlineCount;
         UnreadCount = dto.UnreadCount;
@@ -73,12 +94,27 @@ public sealed partial class GroupItemViewModel : ObservableObject
     {
         OnPropertyChanged(nameof(DisplayName));
         OnPropertyChanged(nameof(OnlineText));
+        OnPropertyChanged(nameof(SecondaryText));
     }
 
     partial void OnNameChanged(string? value) => OnPropertyChanged(nameof(DisplayName));
     partial void OnSystemKeyChanged(string? value) => OnPropertyChanged(nameof(DisplayName));
     partial void OnIsSystemChanged(bool value) => OnPropertyChanged(nameof(DisplayName));
-    partial void OnMemberCountChanged(int value) => OnPropertyChanged(nameof(OnlineText));
-    partial void OnOnlineCountChanged(int value) => OnPropertyChanged(nameof(OnlineText));
+    partial void OnIsPrivateChanged(bool value)
+    {
+        OnPropertyChanged(nameof(DisplayName));
+        OnPropertyChanged(nameof(SecondaryText));
+    }
+    partial void OnPrivatePartnerNameChanged(string? value) => OnPropertyChanged(nameof(DisplayName));
+    partial void OnMemberCountChanged(int value)
+    {
+        OnPropertyChanged(nameof(OnlineText));
+        OnPropertyChanged(nameof(SecondaryText));
+    }
+    partial void OnOnlineCountChanged(int value)
+    {
+        OnPropertyChanged(nameof(OnlineText));
+        OnPropertyChanged(nameof(SecondaryText));
+    }
     partial void OnUnreadCountChanged(int value) => OnPropertyChanged(nameof(HasUnread));
 }

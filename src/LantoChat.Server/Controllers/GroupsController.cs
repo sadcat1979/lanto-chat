@@ -89,6 +89,23 @@ public sealed class GroupsController : ControllerBase
         return error is null ? NoContent() : MapError(error);
     }
 
+    /// <summary>Открыть приватный чат с пользователем (создаётся один раз, история сохраняется).</summary>
+    [HttpPost("private/{userId:long}")]
+    public async Task<IActionResult> OpenPrivate(long userId, CancellationToken ct)
+    {
+        var (group, error) = await _groups.OpenPrivateAsync(User.GetUserId(), userId, ct);
+        if (error is not null) return MapError(error);
+        return Ok(group);
+    }
+
+    /// <summary>Закрыть приватный чат в списке текущего пользователя (без удаления истории).</summary>
+    [HttpDelete("private/{groupId:long}")]
+    public async Task<IActionResult> ClosePrivate(long groupId, CancellationToken ct)
+    {
+        var error = await _groups.ClosePrivateAsync(User.GetUserId(), groupId, ct);
+        return error is null ? NoContent() : MapError(error);
+    }
+
     /// <summary>Сопоставление ключа ошибки с HTTP-статусом.</summary>
     private IActionResult MapError(string error) => error switch
     {

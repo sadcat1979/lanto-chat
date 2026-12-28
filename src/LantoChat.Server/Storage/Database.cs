@@ -63,6 +63,7 @@ public sealed class Database
         await EnsureColumnAsync(conn, "users", "work_phone", "TEXT", ct).ConfigureAwait(false);
         await EnsureColumnAsync(conn, "users", "avatar_emoji", "TEXT", ct).ConfigureAwait(false);
         await EnsureColumnAsync(conn, "users", "avatar_updated_at", "TEXT", ct).ConfigureAwait(false);
+        await EnsureColumnAsync(conn, "groups", "is_private", "INTEGER NOT NULL DEFAULT 0", ct).ConfigureAwait(false);
     }
 
     /// <summary>Добавить колонку в существующую таблицу, если её ещё нет (identifiers — только константы кода).</summary>

@@ -257,7 +257,7 @@ public sealed partial class AdminViewModel : ObservableObject
     /// <summary>Загрузить список групп.</summary>
     public async Task LoadGroupsAsync()
     {
-        var groups = await _api.GetGroupsAsync();
+        var groups = (await _api.GetGroupsAsync()).Where(g => !g.IsPrivate).ToList();
         var selectedId = SelectedGroup?.Id;
         Groups.Clear();
         foreach (var group in groups) Groups.Add(new AdminGroupRowViewModel(group));

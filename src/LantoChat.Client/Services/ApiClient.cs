@@ -184,6 +184,14 @@ public sealed class ApiClient : IDisposable
     public Task<GroupDto> CreateGroupAsync(string name, CancellationToken ct = default) =>
         SendAsync<GroupDto>(HttpMethod.Post, "/api/groups", new CreateGroupRequest { Name = name }, ct);
 
+    /// <summary>Открыть (создать при необходимости) приватный чат с пользователем.</summary>
+    public Task<GroupDto> OpenPrivateChatAsync(long userId, CancellationToken ct = default) =>
+        SendAsync<GroupDto>(HttpMethod.Post, $"/api/groups/private/{userId}", null, ct);
+
+    /// <summary>Закрыть приватный чат в списке (история сохраняется).</summary>
+    public Task ClosePrivateChatAsync(long groupId, CancellationToken ct = default) =>
+        SendNoContentAsync(HttpMethod.Delete, $"/api/groups/private/{groupId}", null, ct);
+
     public Task<List<UserDto>> GetGroupMembersAsync(long groupId, CancellationToken ct = default) =>
         SendAsync<List<UserDto>>(HttpMethod.Get, $"/api/groups/{groupId}/members", null, ct);
 

@@ -46,6 +46,11 @@ public sealed class GroupDto
     /// <summary>Ключ системной группы (например, "general"). Для обычных групп null.</summary>
     public string? SystemKey { get; set; }
     public bool IsSystem { get; set; }
+    /// <summary>Приватный диалог двух пользователей (хранится как группа, но показывается отдельным списком).</summary>
+    public bool IsPrivate { get; set; }
+    /// <summary>Собеседник приватного чата.</summary>
+    public long? PrivatePartnerId { get; set; }
+    public string? PrivatePartnerName { get; set; }
     public int MemberCount { get; set; }
     public int OnlineCount { get; set; }
     public string? LastMessageAt { get; set; }

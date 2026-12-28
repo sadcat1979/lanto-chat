@@ -185,6 +185,15 @@
   <data name="main.right_profile" xml:space="preserve">
     <value>Profile</value>
   </data>
+  <data name="main.private_chat" xml:space="preserve">
+    <value>Private chat</value>
+  </data>
+  <data name="main.private_chats_section" xml:space="preserve">
+    <value>Private chats</value>
+  </data>
+  <data name="main.close_private" xml:space="preserve">
+    <value>Close private chat</value>
+  </data>
   <data name="main.groups_resize" xml:space="preserve">
     <value>Drag to resize the groups pane</value>
   </data>
